@@ -126,7 +126,7 @@ test('internal snapshot flushes before a full or document-scoped read and reject
     assert.match(statements[0], /WHERE type='callout' AND subtype='DSH-REMINDER' ORDER BY id LIMIT -1$/);
     assert.ok(statements.every(stmt => !stmt.includes('markdown')), 'SQL discovers identity, not document content');
     assert.deepEqual(server.requests.filter(request => request.path === '/api/export/exportMdContent').map(request => JSON.parse(request.bytes)),
-      [{ id: row.id, addTitle: false, yfm: false }, { id: docId, addTitle: false, yfm: false }, { id: row.id, addTitle: false, yfm: false }]);
+      [{ id: row.id, addTitle: false, yfm: false, refMode: 3 }, { id: docId, addTitle: false, yfm: false, refMode: 3 }, { id: row.id, addTitle: false, yfm: false, refMode: 3 }]);
     assert.match(statements[1], new RegExp(`AND root_id IN \\('${docId}'\\) ORDER BY id LIMIT -1$`));
     await assert.rejects(manager.readReminderBlocks('local', ["x') OR 1=1 --"], new AbortController().signal), /ID 无效/);
     assert.equal(server.requests.length, 7);
