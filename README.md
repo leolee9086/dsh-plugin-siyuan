@@ -159,10 +159,12 @@ HTTP 原始字节请求的 `body` 使用 base64。表单文件的名称填入 `b
 | `siyuan_kernels` | 无参数 | 已配置核心目录、全局默认与会话操作/规则来源选择 |
 | `siyuan_query` | notebooks、docs、search、sql、read、children | 笔记本、文档、全文搜索、SQL、块内容与子块 |
 | `siyuan_create` | doc、block、append | 创建 Markdown 文档、插块、追加 |
-| `siyuan_update` | block、rename_doc | 整块替换、改文档标题 |
+| `siyuan_update` | block、rename_doc | 替换单个块或整篇文档正文、改文档标题 |
 | `siyuan_delete` | block、doc | 删除块或文档 |
 | `siyuan_import` | tree | 把本机 markdown 目录树写成思源文档树（可重复执行） |
 | `siyuan_rpc` | http、contract、plugin、mcp、ws、connection | 通用连接操作与离线契约发现 |
+
+普通块收到多个并列块时会在写入前拒绝。已有多个块按 ID 各自更新；新增用 `siyuan_create` 的 `block` 或 `append`。改多个列表项时传整个列表的 ID，或按项更新；传文档 ID 则替换全文。
 
 六个业务工具可附带 `kernelId`；目录工具只接受空参数。`contract` 可离线发现契约和配置核心 ID，不连接内核，也不获得执行授权。示例中的 ID 需要替换为真实目标。
 
@@ -221,10 +223,10 @@ export async function apply(ctx) {
     timeoutMs: 15000
 ```
 
-在 DSH 插件管理界面填写以下 GitHub 来源安装或升级。标签携带 Host、客户端及类型声明。安装或升级本身会触发一次 profile 重新组合，host 侧代码随即生效，不需要重启 DSH；浏览器侧刷新页面即可加载新的客户端脚本：
+在 DSH 插件管理界面填写以下 Release tarball 安装或升级。归档包含 Host、客户端、类型声明，以及块更新和会话归档共用的一份 rebec。宿主重新组合后，刷新浏览器即可加载新的客户端脚本：
 
 ```text
-https://github.com/leolee9086/dsh-plugin-siyuan#v0.8.15
+https://github.com/leolee9086/dsh-plugin-siyuan/releases/download/v0.8.19/dsh-plugin-siyuan-0.8.19.tgz
 ```
 
 客户端通过 `./client` 和 `dsh.client` 声明加载。构建将官方思源 SVG 嵌入客户端，与宿主 JS、类型声明、契约一起放入 `lib/`。Host 接线从正式 DSH 包导入开发类型，提醒接口使用配套 context-care v0.14.18 发行归档的公开服务与来源类型，均以 `import type` 消除运行时依赖。

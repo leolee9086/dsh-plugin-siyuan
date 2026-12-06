@@ -23,6 +23,7 @@ import { ReminderSources } from "./rules.js";
 import { SiYuanSkills } from "./skills.js";
 import { toolDef, requiredText as text, requiredId as id, optionalText, contentType, type ToolArgs } from "./tool.js";
 import { docImportTool } from "./doc-import.js";
+import { BlockUpdate } from "./block-update.js";
 
 export const name = "dsh-plugin-siyuan";
 export const inject = ["tools", "storageDomain", "credentials", "sessions", "sessionPersistence"];
@@ -105,7 +106,7 @@ export function createTools(connection: SiYuanConnection) {
       if (!["nextID", "previousID", "parentID"].some(key => key in payload)) throw new Error("block 需要至少一个锚点 ID");
       return blockResult(await kernel("/api/block/insertBlock", payload, signal));
     }),
-    toolDef("siyuan_update", "修改思源：block 整块替换内容，先读出需要保留的内容；rename_doc 修改文档标题。支持 markdown/dom 和更新时的 lockType。", parameters({
+    toolDef("siyuan_update", "修改思源：block 替换一个目标块（文档 ID 替换整篇正文），先读出需要保留的内容。普通块不接收多个并列块；新增用 siyuan_create 的 block / append。支持 markdown/dom 和 lockType。rename_doc 修改标题。", parameters({
       action: { type: "string", enum: ["block", "rename_doc"] }, id: blockId, data: string, dataType,
       lockType: { type: "boolean" }, title: string,
     }, ["action", "id"]), async (args, signal) => {
@@ -115,9 +116,7 @@ export function createTools(connection: SiYuanConnection) {
         await kernel("/api/filetree/renameDocByID", { id: target, title }, signal);
         return { id: target, title };
       }
-      const payload: ToolArgs = { id: target, dataType: contentType(args), data: text(args, "data", true) };
-      if (args.lockType !== undefined) payload.lockType = args.lockType;
-      return blockResult(await kernel("/api/block/updateBlock", payload, signal));
+      return blockResult(await BlockUpdate.execute(args, (path, payload) => kernel(path, payload, signal)));
     }),
     toolDef("siyuan_delete", "删除思源：block 删除指定块；doc 按 ID 删除文档及子块。操作影响真实存储，调用前核对 ID。", parameters({
       action: { type: "string", enum: ["block", "doc"] }, id: blockId,

@@ -22,7 +22,7 @@ export function requiredId(args: ToolArgs, key: string): string {
   if (!ID.test(value)) throw new Error(`${key} 不是合法思源 ID`);
   return value;
 }
-export function contentType(args: ToolArgs): string {
+export function contentType(args: ToolArgs) {
   const value = args.dataType ?? "markdown";
   if (value !== "markdown" && value !== "dom") throw new Error("dataType 必须为 markdown 或 dom");
   return value;

@@ -14,6 +14,7 @@ export const blockId = "20261011180002-abcdefg";
 export async function fixture({ version = "3.8.6", beforeVersion, beforeFlush, beforeMarkdown, keepAliveTimeout = 5000 } = {}) {
   const requests = [];
   const data = { document: undefined, block: undefined, deleted: [], notifications: [], mcpDeleted: 0, reminderBlocks: undefined, reminderMarkdown: new Map(), flushResult: undefined };
+  const blockTypes = data.blockTypes = new Map([[docId, "NodeDocument"], [blockId, "NodeParagraph"]]);
   const transports = new Map();
   const ws = new WebSocketServer({ noServer: true });
   const rpcResponse = request => {
@@ -72,6 +73,8 @@ export async function fixture({ version = "3.8.6", beforeVersion, beforeFlush, b
         case "/api/filetree/createDocWithMd": data.document = payload; kernel(docId); return;
         case "/api/block/insertBlock": case "/api/block/appendBlock": data.block = payload; kernel(transaction); return;
         case "/api/block/updateBlock": data.block = payload; kernel(transaction); return;
+        case "/api/block/getBlockTreeInfos":
+          kernel(Object.fromEntries(payload.ids.filter(id => blockTypes.has(id)).map(id => [id, { id, type: blockTypes.get(id) }]))); return;
         case "/api/block/getBlockKramdown": kernel({ id: payload.id, kramdown: data.block?.data ?? data.document?.markdown }); return;
         case "/api/block/getChildBlocks": kernel([{ id: blockId }]); return;
         case "/api/export/exportMdContent": {

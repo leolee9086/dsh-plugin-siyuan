@@ -1,5 +1,6 @@
 /** 逐端点声明。目录可扩展；目录发现与授予权限是两个独立动作。 */
 import type { ToolArgs } from "./tool.js";
+import { BlockUpdate } from "./block-update.js";
 
 const decisions = ["deny", "ask", "ask-full-access", "allow"] as const;
 export type Decision = typeof decisions[number];
@@ -49,7 +50,7 @@ const CRUD: Record<string, Record<string, string>> = {
   siyuan_query: { notebooks: "/api/notebook/lsNotebooks", docs: "/api/query/sql", sql: "/api/query/sql",
     read: "/api/block/getBlockKramdown", children: "/api/block/getChildBlocks", search: "/api/search/fullTextSearchBlock" },
   siyuan_create: { doc: "/api/filetree/createDocWithMd", append: "/api/block/appendBlock", block: "/api/block/insertBlock" },
-  siyuan_update: { rename_doc: "/api/filetree/renameDocByID", block: "/api/block/updateBlock" },
+  siyuan_update: { rename_doc: "/api/filetree/renameDocByID", block: BlockUpdate.updatePath },
   siyuan_delete: { doc: "/api/filetree/removeDocByID", block: "/api/block/deleteBlock" },
 };
 function object(value: unknown): Record<string, unknown> {
@@ -65,7 +66,11 @@ async function identify(tool: string, args: ToolArgs,
   if (tool !== "siyuan_rpc") {
     const path = CRUD[tool]?.[String(args.action)];
     if (!path) throw new Error("未知思源操作");
-    return [endpoint("http", "POST", path)];
+    const write = endpoint("http", "POST", path);
+    if (tool === "siyuan_update" && args.action === "block" && BlockUpdate.plan(args).needsTarget) {
+      return [endpoint("http", "POST", BlockUpdate.targetInfoPath), write];
+    }
+    return [write];
   }
   // 请求头只允许业务头；认证值在宿主从 credentials 注入。
   // 匹配完整认证头名，避免把 x-token-count、x-proxy-duration 等业务头当成凭据。

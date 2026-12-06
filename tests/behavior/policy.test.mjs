@@ -28,6 +28,13 @@ test("CRUD 和原始 HTTP 识别为同一授权端点，识别不联网", async 
   } finally { await connection.dispose(); }
 });
 
+test("有歧义的块更新先声明块类型读取，单块不新增权限", async () => {
+  const args = { action: "block", id: "20261011180002-abcdefg" };
+  const paths = async data => (await policy.identify("siyuan_update", { ...args, data })).map(item => item.path);
+  assert.deepEqual(await paths("单块"), ["/api/block/updateBlock"]);
+  assert.deepEqual(await paths("一\n\n二"), ["/api/block/getBlockTreeInfos", "/api/block/updateBlock"]);
+});
+
 test("默认询问且不跨核心，显式拒绝和允许保留各自行为", async () => {
   const asked = [];
   await policy.authorize([notebook], [], "local", async (item, decision) => { asked.push([item.key, decision]); return "allowed-once"; });

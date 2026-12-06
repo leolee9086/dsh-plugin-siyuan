@@ -16,6 +16,7 @@ import { EndpointPolicy, type Endpoint, type Decision } from "./policy.js";
 const { endpoint, blockedHttp, cleanPath, identify, filterEndpoints } = EndpointPolicy;
 import { toolDef, type ToolArgs, type ToolExecution } from "./tool.js";
 import { GatewayPublication, type PublicationPort } from "./gateway-publication.js";
+import { BlockUpdate } from "./block-update.js";
 
 export type Execution = ToolExecution;
 /** 导入一段会话需要、但思源领域给不出的两件东西：会话日志与渲染。 */
@@ -808,7 +809,8 @@ export class KernelManager {
       catch { return { summary: JSON.stringify({ result: safe, operationId: activity.id, recordStatus: "结算记录失败，勿重复写入" }) }; }
       return { summary: typeof safe === "string" ? safe : JSON.stringify(safe, null, 2) };
     } catch (error) {
-      activity.status = error instanceof KernelError ? "failed" : sent ? "uncertain" : "denied";
+      activity.status = error instanceof BlockUpdate.Rejected ? "denied"
+        : error instanceof KernelError ? "failed" : sent ? "uncertain" : "denied";
       const safeError = this.#secrets.error(error);
       activity.error = this.#secrets.errorText(safeError); activity.elapsedMs = Date.now() - started;
       try { await this.#activity.put(activity.id, this.#secrets.value(activity)); } catch { /* 不覆盖原始拒绝结果。 */ }

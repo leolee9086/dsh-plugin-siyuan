@@ -11,6 +11,9 @@ importers:
 
   .:
     dependencies:
+      '@leolee9086/rebec':
+        specifier: https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz
+        version: https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz
       '@leolee9086/sac-path-router':
         specifier: ^0.2.0
         version: 0.2.0
@@ -21,8 +24,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       dsh-session-sy:
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz
+        version: https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz(@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz)
       json-rpc-2.0:
         specifier: ^1.8.1
         version: 1.8.1
@@ -374,6 +377,12 @@ packages:
     resolution: {integrity: sha512-weUQ6Mx6oCT/d6wI8CmvrorODp9WAuzy8FwqWW0V3xrbt74SioLVBB48yu/3ZxTg3ZP172ZwFAHbNmovitNDuw==}
     engines: {node: '>=18'}
 
+  '@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz':
+    resolution: {integrity: sha512-+2MEP9BqAmLoULxhk5J2JReiFTkbxXfNWdrU7+vR0ek4RlIlGiMqtuL+484nNey30O1jJf1umuEXXOeTkJpILQ==, tarball: https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz}
+    version: 0.1.2
+    engines: {node: '>=22.19.0'}
+    hasBin: true
+
   '@leolee9086/sac-path-router@0.2.0':
     resolution: {integrity: sha512-WoLOMwha+anXSqBq3H7mImhCq1EqPBGBk6Putljwyp+5kFbARdPZLQcLfChi3hUW6Vj03xkuSWROd0qERBzefQ==}
     engines: {node: '>=18.17'}
@@ -533,9 +542,13 @@ packages:
     version: 0.14.18
     engines: {node: '>=22.19.0'}
 
-  dsh-session-sy@0.1.0:
-    resolution: {integrity: sha512-W++8otBU5T3owS7LW89wfa4pZONJAZKz73nQ1IX4g26GPWR4vymB0yyUjViRVWytnoHAmEKaY78U+l+nIxDgpQ==}
+  dsh-session-sy@https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz:
+    resolution: {integrity: sha512-FQiJ0sTeZlAi51T2xMTHdPG1iIjOZEni+21GHUYnhD46jDWHt7pRMxtuI+iMYj4citOi9bIadXUjKHZysRUpig==, tarball: https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz}
+    version: 0.1.2
+    engines: {node: '>=22.19.0'}
     hasBin: true
+    peerDependencies:
+      '@leolee9086/rebec': 0.1.2
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -1333,6 +1346,8 @@ snapshots:
 
   '@leolee9086/dsh-session-blocks@0.1.0': {}
 
+  '@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz': {}
+
   '@leolee9086/sac-path-router@0.2.0':
     dependencies:
       path-to-regexp: 6.3.0
@@ -1513,7 +1528,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  dsh-session-sy@0.1.0: {}
+  dsh-session-sy@https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz(@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz):
+    dependencies:
+      '@leolee9086/rebec': https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz
 
   dunder-proto@1.0.1:
     dependencies:

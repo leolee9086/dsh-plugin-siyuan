@@ -10,7 +10,7 @@ export declare function requiredText(args: ToolArgs, key: string, allowEmpty?: b
 export declare function optionalText(args: ToolArgs, key: string): string | undefined;
 export declare const ID: RegExp;
 export declare function requiredId(args: ToolArgs, key: string): string;
-export declare function contentType(args: ToolArgs): string;
+export declare function contentType(args: ToolArgs): "markdown" | "dom";
 export declare function dump(value: unknown): string;
 /** 常规工具与网关工具共用真实 DSH 输出声明。
  * 显式引用公共类型，让声明生成器保留包名，避免泄漏 pnpm 的内部解析路径。 */

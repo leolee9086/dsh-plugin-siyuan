@@ -50,6 +50,37 @@ test("四个 CRUD 工具完成文档/块创建、查询、更新、删除，内�
   await assert.rejects(call("siyuan_query", { action: "notebooks", extra: true }), /参数不合法/);
 }));
 
+test("更新只发送完整的目标块：多块和多列表项拒绝，合法文档和容器保留内容", () => withTools(async (call, server) => {
+  const apply = (data, extra = {}) => call("siyuan_update", { action: "block", id: blockId, data, ...extra });
+  const writes = () => server.requests.filter(({ path }) => path === "/api/block/updateBlock").length;
+  const paragraph = (id, text) => '<div data-node-id="' + id + '" data-type="NodeParagraph" class="p"><div contenteditable="true">' + text + '</div></div>';
+  const multi = "~~~yaml\nkey: value\n~~~\n\n正文";
+  const dom = paragraph(blockId, "一");
+  await apply("原文");
+  await assert.rejects(apply(multi), /多个并列块.*siyuan_create/);
+  await assert.rejects(apply(dom + paragraph("20261011180003-abcdefg", "二"), { dataType: "dom" }), /多个并列块/);
+  assert.equal(writes(), 1);
+  assert.equal((await call("siyuan_query", { action: "read", id: blockId })).kramdown, "原文");
+
+  const code = "~~~yaml\n第一行\n\n第三行\n~~~";
+  await apply(code);
+  assert.equal(server.data.block.data, code);
+  await apply(dom, { dataType: "dom" });
+  assert.equal(server.data.block.data, dom);
+
+  const list = "- 一\n- 二";
+  server.data.blockTypes.set(blockId, "NodeListItem");
+  await assert.rejects(apply(list), /多个并列项/);
+  assert.equal(writes(), 3);
+  await apply("- 一\n  - 子项");
+  server.data.blockTypes.set(blockId, "NodeList");
+  await apply(list);
+  assert.equal(server.data.block.data, list);
+  await apply(multi, { id: docId });
+  assert.equal(server.data.block.data, multi);
+  assert.equal(writes(), 6);
+}));
+
 test("第六工具覆盖契约发现、未知HTTP、上传下载、插件RPC、MCP和WS", () => withTools(async call => {
   const contract = await call("siyuan_rpc", { channel: "contract", path: "/api/block/getBlockKramdown", includeSchema: true });
   assert.ok(contract.total >= 1);
