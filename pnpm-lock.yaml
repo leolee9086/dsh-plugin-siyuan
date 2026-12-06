@@ -11,6 +11,9 @@ importers:
 
   .:
     dependencies:
+      '@leolee9086/rebec':
+        specifier: 0.1.2
+        version: 0.1.2
       '@leolee9086/sac-path-router':
         specifier: ^0.2.0
         version: 0.2.0
@@ -20,6 +23,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      dsh-session-sy:
+        specifier: 0.1.2
+        version: 0.1.2(@leolee9086/rebec@0.1.2)
       json-rpc-2.0:
         specifier: ^1.8.1
         version: 1.8.1
@@ -66,9 +72,6 @@ importers:
       '@deepseek-ai/dsh-user-approval':
         specifier: 0.2.0-rc.2
         version: 0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)(@deepseek-ai/dsh-agent@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)(@deepseek-ai/dsh-invariants@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4))(@deepseek-ai/dsh-session-projection@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@4.0.4)))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@4.0.4))(@deepseek-ai/dsh-system-prompt@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)(@deepseek-ai/dsh-invariants@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)))(@deepseek-ai/dsh-typert-protocol@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4))(@deepseek-ai/dsh-util-values@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)))(@deepseek-ai/dsh-invariants@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4))(@deepseek-ai/dsh-session@0.2.1-rc.5(@deepseek-ai/cordis@4.0.4))(@deepseek-ai/dsh-system-prompt@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)(@deepseek-ai/dsh-invariants@0.2.0-rc.2(@deepseek-ai/cordis@4.0.4)))
-      '@leolee9086/rebec':
-        specifier: https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz
-        version: https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
@@ -78,9 +81,6 @@ importers:
       dsh-context-care:
         specifier: https://github.com/leolee9086/dsh-context-care/releases/download/v0.14.18/dsh-context-care-0.14.18.tgz
         version: https://github.com/leolee9086/dsh-context-care/releases/download/v0.14.18/dsh-context-care-0.14.18.tgz
-      dsh-session-sy:
-        specifier: https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz
-        version: https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz(@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz)
       jsdom:
         specifier: ^30.1.2
         version: 30.1.2
@@ -377,9 +377,8 @@ packages:
     resolution: {integrity: sha512-weUQ6Mx6oCT/d6wI8CmvrorODp9WAuzy8FwqWW0V3xrbt74SioLVBB48yu/3ZxTg3ZP172ZwFAHbNmovitNDuw==}
     engines: {node: '>=18'}
 
-  '@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz':
-    resolution: {integrity: sha512-+2MEP9BqAmLoULxhk5J2JReiFTkbxXfNWdrU7+vR0ek4RlIlGiMqtuL+484nNey30O1jJf1umuEXXOeTkJpILQ==, tarball: https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz}
-    version: 0.1.2
+  '@leolee9086/rebec@0.1.2':
+    resolution: {integrity: sha512-+2MEP9BqAmLoULxhk5J2JReiFTkbxXfNWdrU7+vR0ek4RlIlGiMqtuL+484nNey30O1jJf1umuEXXOeTkJpILQ==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
@@ -542,9 +541,8 @@ packages:
     version: 0.14.18
     engines: {node: '>=22.19.0'}
 
-  dsh-session-sy@https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz:
-    resolution: {integrity: sha512-FQiJ0sTeZlAi51T2xMTHdPG1iIjOZEni+21GHUYnhD46jDWHt7pRMxtuI+iMYj4citOi9bIadXUjKHZysRUpig==, tarball: https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz}
-    version: 0.1.2
+  dsh-session-sy@0.1.2:
+    resolution: {integrity: sha512-FQiJ0sTeZlAi51T2xMTHdPG1iIjOZEni+21GHUYnhD46jDWHt7pRMxtuI+iMYj4citOi9bIadXUjKHZysRUpig==}
     engines: {node: '>=22.19.0'}
     hasBin: true
     peerDependencies:
@@ -1346,7 +1344,7 @@ snapshots:
 
   '@leolee9086/dsh-session-blocks@0.1.0': {}
 
-  '@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz': {}
+  '@leolee9086/rebec@0.1.2': {}
 
   '@leolee9086/sac-path-router@0.2.0':
     dependencies:
@@ -1528,9 +1526,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  dsh-session-sy@https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz(@leolee9086/rebec@https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz):
+  dsh-session-sy@0.1.2(@leolee9086/rebec@0.1.2):
     dependencies:
-      '@leolee9086/rebec': https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz
+      '@leolee9086/rebec': 0.1.2
 
   dunder-proto@1.0.1:
     dependencies:

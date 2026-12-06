@@ -15,13 +15,3 @@ https://github.com/siyuan-note/siyuan/blob/v3.8.6/app/stage/icon.svg
 Copyright belongs to the SiYuan authors and contributors.
 Copied without modifying SVG content into assets/icon.svg; embedded as a data URI in lib/client.js.
 Use of the project icon identifies the connected application and does not imply endorsement.
-
-Rebec 0.1.2 native extensions and JavaScript entry
-Source: https://github.com/leolee9086/rebec/tree/v0.1.2
-Builds: https://github.com/leolee9086/rebec/releases/tag/v0.1.2
-GNU AGPL version 3 or any later version; see vendor/rebec/LICENSE.
-
-DSH session adapter 0.1.2
-Source: https://github.com/leolee9086/dsh-session-sy/tree/v0.1.2
-Build: https://github.com/leolee9086/dsh-session-sy/releases/tag/v0.1.2
-The engine import is rewritten to the bundled Rebec entry.

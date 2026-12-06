@@ -4,7 +4,7 @@ declare class BlockUpdateRejected extends Error {
 }
 declare function plan(args: ToolArgs): {
     id: string;
-    shape: import("../vendor/rebec/index.cjs").BlockFragmentShape;
+    shape: import("@leolee9086/rebec").BlockFragmentShape;
     needsTarget: boolean;
     payload: {
         lockType?: {} | null | undefined;
