@@ -1,4 +1,4 @@
-import { inspectBlockFragment } from "@leolee9086/rebec";
+import { inspectBlockFragment } from "../vendor/rebec/index.cjs";
 import { contentType, requiredId, requiredText, type ToolArgs } from "./tool.js";
 
 const targetInfoPath = "/api/block/getBlockTreeInfos";

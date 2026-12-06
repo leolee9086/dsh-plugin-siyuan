@@ -1,7 +1,7 @@
 /**
  * 对接包 `dsh-session-sy` 负责会话格式，原生引擎与块校验共用一个 rebec 包。
  */
-import { sessionFromParts, sessionToSy } from "dsh-session-sy";
+import { sessionFromParts, sessionToSy } from "../vendor/dsh-session-sy/index.mjs";
 import type { SessionParts } from "./session-import.js";
 
 export interface RebecAddon {

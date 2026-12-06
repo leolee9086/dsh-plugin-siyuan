@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import rebec from "@leolee9086/rebec";
-import { addon, sessionFromJsonl, sessionToSy, version } from "dsh-session-sy";
+import rebec from "../vendor/rebec/index.cjs";
+import { addon, sessionFromJsonl, sessionToSy, version } from "../vendor/dsh-session-sy/index.mjs";
 
 test("对接包能加载原生扩展并完成文本转换", () => {
   assert.strictEqual(addon(), rebec);

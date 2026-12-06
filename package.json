@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-siyuan",
-  "version": "0.8.19",
+  "version": "0.8.20",
   "description": "思源连接管理与 DSH 工具箱协同：核心目录、六个业务工具、697条 HTTP 契约、MCP 工具发现与逐端点授权",
   "author": "leolee9086",
   "repository": {
@@ -29,6 +29,7 @@
   },
   "files": [
     "lib",
+    "vendor",
     "assets",
     "NOTICE",
     "src",
@@ -51,8 +52,9 @@
     "test:protocol": "node --test tests/*.test.mjs tests/*.test.ts",
     "test:documents": "node tests/reminder-document-contract.mjs",
     "check": "pnpm run build && pnpm test && pnpm run test:documents",
+    "vendor:sync": "node scripts/vendor-runtime.mjs",
     "release:pack": "pnpm run check && pnpm run pack:artifact",
-    "pack:artifact": "node scripts/pack-release.mjs"
+    "pack:artifact": "pnpm pack --pack-destination releases"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.0.4",
@@ -67,9 +69,11 @@
     "@deepseek-ai/dsh-storage-domain": "0.2.0-rc.2",
     "@deepseek-ai/dsh-tools": "0.2.0-rc.2",
     "@deepseek-ai/dsh-user-approval": "0.2.0-rc.2",
+    "@leolee9086/rebec": "https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz",
     "@types/node": "^26.6.5",
     "@types/ws": "^8.18.2",
     "dsh-context-care": "https://github.com/leolee9086/dsh-context-care/releases/download/v0.14.18/dsh-context-care-0.14.18.tgz",
+    "dsh-session-sy": "https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz",
     "jsdom": "^30.1.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",
@@ -90,11 +94,9 @@
     }
   },
   "dependencies": {
-    "@leolee9086/rebec": "https://github.com/leolee9086/rebec/releases/download/v0.1.2/leolee9086-rebec-0.1.2.tgz",
     "@leolee9086/sac-path-router": "^0.2.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "ajv": "^8.20.0",
-    "dsh-session-sy": "https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.2/dsh-session-sy-0.1.2.tgz",
     "json-rpc-2.0": "^1.8.1",
     "ws": "^8.22.0",
     "zod": "^4.6.7"

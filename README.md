@@ -223,13 +223,11 @@ export async function apply(ctx) {
     timeoutMs: 15000
 ```
 
-在 DSH 插件管理界面填写以下 Release tarball 安装或升级。归档包含 Host、客户端、类型声明，以及块更新和会话归档共用的一份 rebec。宿主重新组合后，刷新浏览器即可加载新的客户端脚本：
-
-```text
-https://github.com/leolee9086/dsh-plugin-siyuan/releases/download/v0.8.19/dsh-plugin-siyuan-0.8.19.tgz
-```
+通过 DSH 插件管理安装 GitHub 仓库，后续可以在已安装的条目上升级。Git 标签和发行包都包含 Host、客户端和共享的 rebec 原生扩展。
 
 客户端通过 `./client` 和 `dsh.client` 声明加载。构建将官方思源 SVG 嵌入客户端，与宿主 JS、类型声明、契约一起放入 `lib/`。Host 接线从正式 DSH 包导入开发类型，提醒接口使用配套 context-care v0.14.18 发行归档的公开服务与来源类型，均以 `import type` 消除运行时依赖。
+
+升级引擎或会话适配器时，更新开发依赖的版本链接，运行 `pnpm install` 和 `pnpm run vendor:sync`，并提交生成的 `vendor/`。原生扩展以 [rebec Release](https://github.com/leolee9086/rebec/releases) 为源。
 
 本地进度、交接与调查笔记统一放在 `.local/notes/`，临时命令日志放在 `.local/logs/`；预览与验证输出放在 `artifacts/`，安装包及独立消费者放在 `releases/`。这些目录由 Git 忽略。教程等可维护说明放在 `docs/`，发行所需的 `lib/` 继续跟踪。
 
