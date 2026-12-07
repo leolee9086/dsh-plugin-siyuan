@@ -1,5 +1,9 @@
 /** 这一组业务工具共享完整思源连接；数据原文在参数整理时保持不变。 */
 import type { Context } from "@deepseek-ai/cordis";
+import type {} from "@deepseek-ai/dsh-api-session-controller";
+import type { SessionId } from "@deepseek-ai/dsh-session/types";
+import type { SessionPersistenceRevision } from "@deepseek-ai/dsh-session-persistence";
+import type {} from "@deepseek-ai/dsh-workspace";
 import type {} from "@deepseek-ai/dsh-tools";
 import type {} from "@deepseek-ai/dsh-storage-domain";
 import type {} from "@deepseek-ai/dsh-credentials";
@@ -12,10 +16,12 @@ import type {} from "@deepseek-ai/dsh-session-persistence";
 import type { ReminderService } from "dsh-context-care/reminders";
 import { callKernel } from "./api.js";
 import { Rebec, type BlockInspector } from "./rebec.js";
-import { readSessionParts } from "./session-log.js";
+import { readSessionParts, readStoredSessionParts } from "./session-log.js";
+import type { DeleteResult } from "./session-move.js";
+import { sessionMoveRoute, SESSION_MOVE_ROUTE } from "./session-move-route.js";
 import { SiYuanConnection } from "./connection.js";
 import { rpcTool } from "./rpc-tool.js";
-import { KernelManager, managedTools, DOMAIN_SPEC } from "./manager.js";
+import { KernelManager, managedTools, DOMAIN_SPEC, type SessionMoveSource } from "./manager.js";
 import { createRoute, ROUTE } from "./route.js";
 import { EndpointPolicy } from "./policy.js";
 import { ReminderSources } from "./rules.js";
@@ -27,6 +33,67 @@ import { BlockUpdate, type BlockUpdatePlan } from "./block-update.js";
 export const name = "dsh-plugin-siyuan";
 export const inject = ["tools", "storageDomain", "credentials", "sessions", "sessionPersistence"];
 export const SERVICE = "siyuan";
+
+/** 旧后端没有条件删除方法时，原有工具和归档导入仍可用。 */
+interface DeletingPersistence {
+  deleteIfRevision(id: SessionId, revision: SessionPersistenceRevision, options: {
+    signal?: AbortSignal;
+    allow?: () => Promise<boolean>;
+  }): Promise<DeleteResult>;
+}
+function canDelete<T extends object>(storage: T): storage is T & DeletingPersistence {
+  return "deleteIfRevision" in storage && typeof storage.deleteIfRevision === "function";
+}
+
+function sessionMoveSource(ctx: Context): SessionMoveSource {
+  function services() {
+    const sessionPersistence = ctx.sessionPersistence;
+    const workspace = ctx.get("workspaceRegistry");
+    const sessionQuery = ctx.get("sessionQuery");
+    const attachments = ctx.get("attachments");
+    if (!canDelete(sessionPersistence) || !workspace || !sessionQuery || !attachments) return undefined;
+    return { workspace, sessionQuery, attachments, sessionPersistence, sessions: ctx.sessions };
+  }
+  return {
+    available: () => services() !== undefined,
+    async capture(sessionId, zipPath, signal) {
+      const source = services();
+      if (!source) throw new Error("当前 DSH 宿主不支持安全删除会话");
+      const id = sessionId as SessionId;
+      const { sessionPersistence: storage, sessions, workspace } = source;
+      const inactive = async () => {
+        const activity = await ctx.waterfall("workspace/session-activity", { sessionId: id }, () => Promise.resolve([]));
+        return activity.length === 0 && !sessions.get(id)
+          && ctx.get("sessionPersistence")?.identity === storage.identity;
+      };
+      if (!await inactive()) throw new Error("这轮会话仍由 DSH 持有；请停止活动。若仍提示占用，请完全退出并重开 DSH，不打开该会话，直接从侧栏操作");
+      const before = await storage.stat(id, { signal });
+      if (!before) throw new Error("找不到原会话");
+      if (before.formatStatus !== "current" || before.header.origin === "subagent") {
+        throw new Error("此会话的日志格式或类型不支持删除；可用「归档并导入思源」");
+      }
+      const parts = await readStoredSessionParts(storage, id, signal);
+      const after = await storage.stat(id, { signal });
+      if (before.revision !== after?.revision) throw new Error("读取期间原会话发生变化，请重试");
+      return {
+        parts,
+        archive: async inner => (await import("./session-archive.js")).writeSessionArchive(zipPath, source, parts, inner),
+        async deleteOriginal(inner) {
+          if (ctx.get("sessionPersistence")?.identity !== storage.identity) return "changed";
+          const result = await storage.deleteIfRevision(id, before.revision, { signal: inner, allow: inactive });
+          if (result === "deleted") {
+            ctx.emit("api-session/removed", id);
+            try {
+              await workspace.unpinSession(id);
+              await workspace.unarchiveSession(id);
+            } catch (error) { ctx.logger.warn("会话已删除，但未能清理工作区标记: %s", error); }
+          }
+          return result;
+        },
+      };
+    },
+  };
+}
 
 // Only plugin-owned services augment Cordis; platform services come from their real packages.
 declare module "@deepseek-ai/cordis" {
@@ -220,6 +287,12 @@ export async function apply(ctx: Context, rawConfig: unknown) {
       readSessionParts({ sessions: ctx.sessions, persistence: ctx.sessionPersistence }, sessionId, signal),
     render: engine.render,
   };
+  const sessionMove = sessionMoveSource(ctx);
+  ctx.inject(["connection"], scope => {
+    scope.effect(() => scope.connection.fetch?.register({ path: SESSION_MOVE_ROUTE,
+      methods: ["GET", "POST"], requestBody: "streaming", fetch: sessionMoveRoute(manager, sessionMove, engine.render),
+    }), `${name}: session move`);
+  });
   // 与 gateway 同样延迟挂载界面路由，headless 模式不依赖 webServer。
   ctx.inject(["webServer", "connection"], scope => {
     scope.effect(() => scope.webServer.register({ kind: "exact", path: ROUTE,

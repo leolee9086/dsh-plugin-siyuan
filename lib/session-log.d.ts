@@ -9,8 +9,9 @@
  * 每一段单独渲染成一篇文档。
  */
 import type { SessionStore } from "@deepseek-ai/dsh-session";
+import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import type { SessionPersistence } from "@deepseek-ai/dsh-session-persistence";
-import type { SessionParts } from "./session-import.js";
+import type { SnapshotPart } from "./session-archive.js";
 export interface SessionLogServices {
     sessions: SessionStore;
     persistence: SessionPersistence;
@@ -21,4 +22,6 @@ export interface SessionLogServices {
  * 活会话的尾巴还在内存里，所以先走一遍持久化的 flush 屏障；冷会话没有可 flush 的内容。
  * 会话是否存在由持久化的 open 判定，它自己的 NotFound 原样抛出。
  */
-export declare function readSessionParts(services: SessionLogServices, sessionId: string, signal?: AbortSignal): Promise<SessionParts[]>;
+export declare function readSessionParts(services: SessionLogServices, sessionId: string, signal?: AbortSignal): Promise<SnapshotPart[]>;
+/** 冷快照由调用方负责比较前后版本，不为读取而打开写句柄。 */
+export declare function readStoredSessionParts(persistence: SessionPersistence, id: SessionId, signal?: AbortSignal): Promise<SnapshotPart[]>;

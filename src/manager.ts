@@ -1,5 +1,7 @@
 /** 宿主共享的核心管理器。公共服务开放受控 invoke，提醒来源使用内部专用读取。 */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Ajv from "ajv";
 import type { CredentialProvider, CredentialRef } from "@deepseek-ai/dsh-credentials";
@@ -8,8 +10,9 @@ import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { SiYuanConnection } from "./connection.js";
 import { KernelPushHub, type KernelWatch } from "./push.js";
 import { TAG, type SkillBody, type SkillDocument, type SkillLink } from "./skills.js";
-import { normalizeConfig, KernelError, KernelAccessError, callKernel, type Envelope } from "./api.js";
+import { normalizeConfig, KernelError, KernelAccessError, callKernel } from "./api.js";
 import { importSession as runImport, type ImportResult, type ImportPorts } from "./session-import.js";
+import { SessionMove, type LogArchive, type MoveSnapshot } from "./session-move.js";
 import { loadContract } from "./contract.js";
 import { SecretFilter } from "./secrets.js";
 import { EndpointPolicy, type Endpoint, type Decision } from "./policy.js";
@@ -29,6 +32,11 @@ export interface SessionImportOptions {
   readSession: ImportPorts["readSession"];
   /** 会话头与事件 → .sy 文档 JSON 文本。 */
   render: ImportPorts["render"];
+}
+/** 仅供宿主接线：用临时文件承载日志附件，删除权仍归持久化服务。 */
+export interface SessionMoveSource {
+  available(): boolean;
+  capture(sessionId: string, zipPath: string, signal: AbortSignal): Promise<MoveSnapshot>;
 }
 export type { Kernel } from "./control-state.js";
 import { ControlState, type Kernel, type State, type Activity } from "./control-state.js";
@@ -89,6 +97,8 @@ export class KernelManager {
   #secrets = new SecretFilter();
   #connections = new Set<SiYuanConnection>();
   #closed = false;
+  #moves = new Map<string, Promise<ImportResult>>();
+  #moveLifetime = new AbortController();
   #push = new KernelPushHub({
     kernels: () => this.reminderKernels(),
     error: error => this.#secrets.error(error).message,
@@ -421,44 +431,101 @@ export class KernelManager {
    * 内核调用和上传交出去；会话日志与渲染属于领域外，由调用方注入。
    */
   async importSession(options: SessionImportOptions, signal?: AbortSignal): Promise<ImportResult> {
+    return this.withImportConnection(options.sessionId, signal, async connection => runImport({
+      ...this.importPorts(connection), readSession: options.readSession, render: options.render,
+      assetsDir: async inner => {
+        const info = await callKernel(connection, "/api/system/getWorkspaceInfo", {}, inner);
+        if (!isRecord(info) || typeof info.workspaceDir !== "string") throw new Error("内核没有返回工作区目录，图片不会落地");
+        return join(info.workspaceDir, "data", "assets");
+      },
+    }, { sessionId: options.sessionId, title: options.title, signal }));
+  }
+
+  /** 同一会话只允许一项迁移；卸载会先取消并收拢迁移，再关闭连接。 */
+  async moveSession(sessionId: string, title: string, source: SessionMoveSource, render: ImportPorts["render"], caller: AbortSignal) {
+    if (!source.available()) throw new Error("当前 DSH 宿主不支持安全删除会话；仍可使用「归档并导入思源」");
+    if (this.#moves.has(sessionId)) throw new Error("这轮会话正在导入，请等待完成");
+    const signal = AbortSignal.any([caller, this.#moveLifetime.signal]);
+    signal.throwIfAborted();
+    const operation = (async () => {
+      const dir = await mkdtemp(join(tmpdir(), "dsh-siyuan-log-"));
+      try {
+        return await this.withImportConnection(sessionId, signal, async connection => SessionMove.run({
+          ...this.importPorts(connection), render,
+          capture: id => source.capture(id, join(dir, "session.zip"), signal),
+          upload: async (archive, docId, inner) => {
+            const form = new FormData();
+            // 把资源交给文档所属笔记本，不能把加密文档的日志上传到全局明文目录。
+            form.set("id", docId);
+            form.set("file[]", archive.file, archive.filename);
+            const value = await this.importMultipart(connection, "/api/asset/upload", form, inner);
+            const path = isRecord(value) && isRecord(value.succMap) ? value.succMap[archive.filename] : undefined;
+            if (typeof path !== "string") throw new Error("思源没有确认日志附件上传成功");
+            return path;
+          },
+          verifyAsset: (path, archive, inner) => this.verifyImportedAsset(connection, path, archive, inner),
+        }, { sessionId, title, signal }));
+      } finally {
+        // Windows 正在结束的 Blob 读取可能短暂持有文件句柄；不覆盖已经提交的迁移结果。
+        await rm(dir, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+      }
+    })();
+    this.#moves.set(sessionId, operation);
+    try { return await operation; }
+    finally { this.#moves.delete(sessionId); }
+  }
+
+  private async withImportConnection<T>(sessionId: string, signal: AbortSignal | undefined, use: (connection: SiYuanConnection) => Promise<T>) {
     await this.#writeChain;
     signal?.throwIfAborted();
     await this.refreshSecrets();
-    const kernel = await this.bindConnection(selectKernel(this.#state, undefined, options.sessionId).id, signal);
+    const kernel = await this.bindConnection(selectKernel(this.#state, undefined, sessionId).id, signal);
     const connection = await this.connect(kernel, signal);
-    try {
-      return await runImport({
-        call: (path, payload, inner) => callKernel(connection, path, payload, inner ?? signal),
-        readSession: options.readSession,
-        render: options.render,
-        assetsDir: async inner => {
-          const info = await callKernel(connection, "/api/system/getWorkspaceInfo", {}, inner ?? signal);
-          if (!isRecord(info) || typeof info.workspaceDir !== "string") throw new Error("内核没有返回工作区目录，图片不会落地");
-          return join(info.workspaceDir, "data", "assets");
-        },
-        importZip: async (input, inner) => {
-          const form = new FormData();
-          form.set("notebook", input.notebook);
-          form.set("toPath", input.toPath);
-          form.set("file", new Blob([Uint8Array.from(input.bytes)], { type: "application/zip" }), input.filename);
-          // 导入是长任务：几百 MB 的包上传加内核解压，连接层默认 15 秒会直接 abort。
-          const response = await connection.http.request("/api/import/importSY", {
-            method: "POST", body: form, signal: inner ?? signal, timeoutMs: 0,
-          });
-          if (!response.ok) {
-            const { status, statusText } = response;
-            await response.body?.cancel();
-            throw new Error(`/api/import/importSY 返回 HTTP ${status} ${statusText}`);
-          }
-          let envelope: Envelope<unknown>;
-          try { envelope = await response.json() as Envelope<unknown>; }
-          catch (error) { throw new Error("导入响应不是 JSON", { cause: error }); }
-          if (typeof envelope.code !== "number") throw new Error("导入响应缺少内核 code");
-          if (envelope.code !== 0) throw new KernelError("/api/import/importSY", envelope.code, envelope.msg);
-        },
-      }, { sessionId: options.sessionId, title: options.title, signal });
-    } catch (error) { throw this.#secrets.error(error); }
+    try { return await use(connection); }
+    catch (error) { throw this.#secrets.error(error); }
     finally { await this.release(connection); }
+  }
+
+  private importPorts(connection: SiYuanConnection): Pick<ImportPorts, "call" | "importZip"> {
+    return {
+      call: (path, payload, signal) => callKernel(connection, path, payload, signal),
+      importZip: async (input, signal) => {
+        const form = new FormData();
+        form.set("notebook", input.notebook);
+        form.set("toPath", input.toPath);
+        form.set("file", new Blob([Uint8Array.from(input.bytes)], { type: "application/zip" }), input.filename);
+        await this.importMultipart(connection, "/api/import/importSY", form, signal);
+      },
+    };
+  }
+
+  private importMultipart(connection: SiYuanConnection, path: string, form: FormData, signal?: AbortSignal) {
+    // 大文件传输跟随任务取消，而不是默认的小请求超时。
+    return callKernel({ json: () => connection.http.request(path, { method: "POST", body: form, signal, timeoutMs: 0 }) }, path);
+  }
+
+  private async verifyImportedAsset(connection: SiYuanConnection, path: string, archive: LogArchive, signal?: AbortSignal) {
+    const response = await connection.http.request(`/${path}`, { signal, timeoutMs: 0 });
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      throw new Error(`思源不能下载已链接的聊天日志（HTTP ${response.status}）`);
+    }
+    const reader = response.body.getReader();
+    const hash = createHash("sha256");
+    let bytes = 0;
+    try {
+      for (;;) {
+        signal?.throwIfAborted();
+        const read = await reader.read();
+        if (read.done) break;
+        bytes += read.value.byteLength;
+        if (bytes > archive.file.size) throw new Error("思源返回的日志附件大于原始 ZIP");
+        hash.update(read.value);
+      }
+    } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
+    if (bytes !== archive.file.size || hash.digest("hex") !== archive.digest) {
+      throw new Error("思源上的日志 ZIP 与本次会话快照不一致");
+    }
   }
   /** 会话从独立选择的规则核心接收内容，规则自身再筛选适用会话。 */
   acceptsReminder(kernelId: string, sessionId: string) {
@@ -831,6 +898,8 @@ export class KernelManager {
   errorText(error: unknown) { return this.#secrets.errorText(error); }
   async close() {
     this.#closed = true; this.#publication?.dispose(); this.#publication = undefined;
+    this.#moveLifetime.abort();
+    await Promise.allSettled(this.#moves.values());
     await this.#writeChain;
     await this.#push.close();
     await Promise.allSettled([...this.#connections].map(connection => this.release(connection)));

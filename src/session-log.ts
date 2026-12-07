@@ -11,7 +11,7 @@
 import type { SessionStore } from "@deepseek-ai/dsh-session";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import type { SessionPersistence } from "@deepseek-ai/dsh-session-persistence";
-import type { SessionParts } from "./session-import.js";
+import type { SnapshotPart } from "./session-archive.js";
 
 /** 每段读多少事件：大会话按这个粒度切开，单篇文档才不会被一条字符串撑爆。 */
 const EVENTS_PER_PART = 10000;
@@ -29,17 +29,22 @@ export interface SessionLogServices {
  */
 export async function readSessionParts(
   services: SessionLogServices, sessionId: string, signal?: AbortSignal,
-): Promise<SessionParts[]> {
+) {
   // 会话 id 由调用方保证来自宿主，品牌只存在于类型层。
   const id = sessionId as SessionId;
   signal?.throwIfAborted();
   const live = services.sessions.get(id);
   if (live !== undefined) await services.sessions.flush(live);
+  return readStoredSessionParts(services.persistence, id, signal);
+}
+
+/** 冷快照由调用方负责比较前后版本，不为读取而打开写句柄。 */
+export async function readStoredSessionParts(persistence: SessionPersistence, id: SessionId, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const options = signal === undefined ? {} : { signal };
-  const handle = await services.persistence.open(id, "read", options);
+  const handle = await persistence.open(id, "read", options);
   try {
-    const parts: SessionParts[] = [];
+    const parts: SnapshotPart[] = [];
     for (let offset = 0; ; offset += EVENTS_PER_PART) {
       const { events } = await handle.read(offset, EVENTS_PER_PART, options);
       if (events.length === 0) break;

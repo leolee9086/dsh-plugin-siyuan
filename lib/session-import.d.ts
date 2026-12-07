@@ -45,6 +45,15 @@ export interface ImportDocument {
 export interface ImportResult {
     documents: ImportDocument[];
 }
+/**
+ * 给第 index 段一个不同的时间前缀。
+ *
+ * rebec 的块 ID 是「会话创建时间 + 序号」，序号每段都从 0 开始；几段用同一个 header
+ * 就会撞出完全相同的块 ID，而内核导入时跨篇共享一张 ID 重映射表，后一篇会顶掉前一篇。
+ * 每段挪一秒，前缀就分开了。
+ */
+export declare function segmentHeader(header: unknown, index: number): unknown;
+export declare function record(value: unknown, label: string): Record<string, unknown>;
 /** 文档标题里不能出现路径分隔符；换成全角斜杠，保持可读且不改层级。 */
 export declare function safeTitle(title: string, fallback: string): string;
 /** 文档所在的目录；顶层文档的父路径是根。 */
@@ -58,6 +67,20 @@ export declare function documentPath(hpath: string, title: string): string;
  * 可以覆盖父路径和 spin。没有设置文档时用最新日记所在的笔记本和目录，spin 默认关。
  */
 export declare function resolveTarget(ports: Pick<ImportPorts, "call">, signal?: AbortSignal): Promise<ImportTarget>;
+/**
+ * 父路径对应的文档文件路径。
+ *
+ * importSY 的 toPath 要的是父文档的文件路径（`/20261011135832-xxx.sy`），不是 hpath：
+ * 传 hpath 时不报错也不建文档（本机 3.8.9 实测）。所以先按 hpath 找到父文档 id，再取它的 path。
+ */
+export declare function parentFile(ports: Pick<ImportPorts, "call">, notebook: string, hpath: string, signal?: AbortSignal, unique?: boolean): Promise<string>;
+/**
+ * 用调用方给的会话标题当文档名。
+ *
+ * 思源拿 .sy 的 Properties.title 作为文档名，而 rebec 自己截的标题是正文里的一段，
+ * 不是这轮会话在界面上的名字；解析一次改掉这个字段，比让两边的叫法分叉要好。
+ */
+export declare function withTitle(sy: string, title: string, attrs?: Record<string, string>): string;
 /** 标准 CRC32（zip 头里用的那个）。 */
 export declare function crc32(bytes: Uint8Array): number;
 /**

@@ -4,6 +4,7 @@ import { SiYuanConnection } from "./connection.js";
 import { type KernelWatch } from "./push.js";
 import { type SkillBody, type SkillDocument } from "./skills.js";
 import { type ImportResult, type ImportPorts } from "./session-import.js";
+import { type MoveSnapshot } from "./session-move.js";
 import { type Endpoint, type Decision } from "./policy.js";
 declare const filterEndpoints: (items: Endpoint[], grants: import("./policy.js").Grant[], kernelId: string, filter: {
     query?: string;
@@ -43,6 +44,11 @@ export interface SessionImportOptions {
     readSession: ImportPorts["readSession"];
     /** 会话头与事件 → .sy 文档 JSON 文本。 */
     render: ImportPorts["render"];
+}
+/** 仅供宿主接线：用临时文件承载日志附件，删除权仍归持久化服务。 */
+export interface SessionMoveSource {
+    available(): boolean;
+    capture(sessionId: string, zipPath: string, signal: AbortSignal): Promise<MoveSnapshot>;
 }
 export type { Kernel } from "./control-state.js";
 import { type State, type Activity } from "./control-state.js";
@@ -143,6 +149,12 @@ export declare class KernelManager {
      * 内核调用和上传交出去；会话日志与渲染属于领域外，由调用方注入。
      */
     importSession(options: SessionImportOptions, signal?: AbortSignal): Promise<ImportResult>;
+    /** 同一会话只允许一项迁移；卸载会先取消并收拢迁移，再关闭连接。 */
+    moveSession(sessionId: string, title: string, source: SessionMoveSource, render: ImportPorts["render"], caller: AbortSignal): Promise<ImportResult>;
+    private withImportConnection;
+    private importPorts;
+    private importMultipart;
+    private verifyImportedAsset;
     /** 会话从独立选择的规则核心接收内容，规则自身再筛选适用会话。 */
     acceptsReminder(kernelId: string, sessionId: string): boolean;
     publicState(): Promise<{

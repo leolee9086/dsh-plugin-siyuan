@@ -69,7 +69,7 @@ export interface ImportResult {
  * 就会撞出完全相同的块 ID，而内核导入时跨篇共享一张 ID 重映射表，后一篇会顶掉前一篇。
  * 每段挪一秒，前缀就分开了。
  */
-function segmentHeader(header: unknown, index: number): unknown {
+export function segmentHeader(header: unknown, index: number): unknown {
   if (index === 0) return header;
   if (header === null || typeof header !== "object" || Array.isArray(header)) return header;
   const copy: Record<string, unknown> = { ...header as Record<string, unknown> };
@@ -78,7 +78,7 @@ function segmentHeader(header: unknown, index: number): unknown {
   return copy;
 }
 
-function record(value: unknown, label: string): Record<string, unknown> {
+export function record(value: unknown, label: string): Record<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error(`${label}应为对象`);
   return value as Record<string, unknown>;
 }
@@ -153,12 +153,13 @@ export async function resolveTarget(ports: Pick<ImportPorts, "call">, signal?: A
  * importSY 的 toPath 要的是父文档的文件路径（`/20261011135832-xxx.sy`），不是 hpath：
  * 传 hpath 时不报错也不建文档（本机 3.8.9 实测）。所以先按 hpath 找到父文档 id，再取它的 path。
  */
-async function parentFile(ports: Pick<ImportPorts, "call">, notebook: string, hpath: string, signal?: AbortSignal) {
+export async function parentFile(ports: Pick<ImportPorts, "call">, notebook: string, hpath: string, signal?: AbortSignal, unique = false) {
   if (hpath === "/") return "/";
   const ids = await ports.call("/api/filetree/getIDsByHPath", { notebook, path: hpath }, signal);
   if (!Array.isArray(ids) || ids.length === 0) throw new Error(`父路径 ${hpath} 在思源里没有对应文档`);
+  if (unique && ids.length !== 1) throw new Error(`父路径 ${hpath} 对应多个文档，请指定唯一的导入目录`);
   const parentId = ids[0];
-  if (typeof parentId !== "string") throw new Error("父文档 id 不是字符串");
+  if (typeof parentId !== "string" || unique && !/^\d{14}-[0-9a-z]{7}$/.test(parentId)) throw new Error("父文档 id 无效");
   const rows = await ports.call("/api/query/sql", { stmt: `SELECT path FROM blocks WHERE id = '${parentId}'` }, signal);
   if (!Array.isArray(rows) || rows.length === 0) throw new Error(`父文档 ${parentId} 没有文件路径`);
   const parent = record(rows[0], "父文档行");
@@ -172,10 +173,10 @@ async function parentFile(ports: Pick<ImportPorts, "call">, notebook: string, hp
  * 思源拿 .sy 的 Properties.title 作为文档名，而 rebec 自己截的标题是正文里的一段，
  * 不是这轮会话在界面上的名字；解析一次改掉这个字段，比让两边的叫法分叉要好。
  */
-function withTitle(sy: string, title: string): string {
+export function withTitle(sy: string, title: string, attrs?: Record<string, string>): string {
   const document = record(JSON.parse(sy) as unknown, "渲染结果");
   const properties = record(document.Properties, "渲染结果的文档属性");
-  properties.title = title;
+  Object.assign(properties, attrs, { title });
   return JSON.stringify(document);
 }
 

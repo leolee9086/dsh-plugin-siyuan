@@ -5,17 +5,18 @@ window.__ModuleLoader__.load({
     const React = require("react");
     const h = React.createElement;
     const ROUTE = "/api/siyuan-control";
+    const MOVE_ROUTE = "/api/siyuan-session-move";
     const ICON = "__SIYUAN_ICON__";
     async function get(params, signal) {
       const response = await fetch(`${ROUTE}?${new URLSearchParams(params)}`, { credentials: "same-origin", signal });
       const value = await response.json(); if (!response.ok) throw new Error(value.error || `HTTP ${response.status}`); return value;
     }
-    async function post(value, signal) {
-      const response = await fetch(ROUTE, { method: "POST", signal, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
+    async function post(value, signal, route = ROUTE) {
+      const response = await fetch(route, { method: "POST", signal, credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
       const result = await response.json(); if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`); return result;
     }
     // 构建嵌入同一份工厂，测试直接 import 此工厂；不为测试复制组件实现。
-    const { Main, Activity, ActivityOpener, Icon, ToolCall, ArchiveImportMenuItem } = (__SIYUAN_UI_FACTORY__)(React, { get, post, icon: ICON });
+    const { Main, Activity, ActivityOpener, Icon, ToolCall, ArchiveImportMenuItem, MoveSessionMenuItem } = (__SIYUAN_UI_FACTORY__)(React, { get, post, icon: ICON });
     // 插槽里没有 toast，这里自己挂一条，几秒后移除；结果必须让人看见，不能只留在控制台。
     function toast(text, tone) {
       const node = document.createElement("div"); node.className = "sy-toast"; node.dataset.tone = tone === "error" ? "error" : "ok";
@@ -95,6 +96,25 @@ window.__ModuleLoader__.load({
           inject: () => ({ archiveAndImport }),
         }, ArchiveImportMenuItem));
       });
+      async function moveSession(sessionId, displayTitle) {
+        try {
+          const capability = await fetch(MOVE_ROUTE, { credentials: "same-origin", cache: "no-store" });
+          if (!capability.ok || !(await capability.json()).available) {
+            toast("当前 DSH 宿主不支持安全删除会话；仍可使用「归档并导入思源」", "error");
+            return;
+          }
+          if (!window.confirm(`将「${displayTitle || sessionId}」导入思源？\n\n正文与日志 ZIP 确认可读取后，将永久删除 DSH 中的原始对话。`)) return;
+          toast("正在导入思源并验证会话日志…");
+          const result = await post({ confirm: true, sessionId, title: displayTitle || sessionId }, undefined, MOVE_ROUTE);
+          toast(`已导入思源（${result.documents.length} 篇并附日志 ZIP），原始对话已删除`);
+        } catch (error) {
+          toast(`未能完成迁移：${error && error.message ? error.message : String(error)}`, "error");
+        }
+      }
+      ctx.slots.inject("sidebar.workspaces.session.menu.item", () => ctx.slots.register({
+        name: "sidebar.workspaces.session.menu.item", id: "siyuan:move-session", order: 426,
+        inject: () => ({ moveSession }),
+      }, MoveSessionMenuItem));
       ctx.slots.inject("main", () => ctx.slots.register({ name: "main", key: "siyuan-control" }, Main));
       ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({ name: "sidebar.panellist", id: "siyuan-control", order: 31, label: () => "思源连接管理界面" }, Icon));
       ctx.inject(["sidebarRightTabs", "sidebarRight", "layout", "sessions"], scope => {

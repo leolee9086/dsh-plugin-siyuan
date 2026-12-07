@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-siyuan",
-  "version": "0.8.23",
+  "version": "0.8.24",
   "description": "思源连接管理与 DSH 工具箱协同：核心目录、六个业务工具、697条 HTTP 契约、MCP 工具发现与逐端点授权",
   "author": "leolee9086",
   "repository": {
@@ -55,18 +55,21 @@
     "pack:artifact": "pnpm pack --pack-destination releases"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.4",
+    "@deepseek-ai/cordis": "4.1.0",
     "@deepseek-ai/dsh-agent": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-client-connection": "0.2.0-rc.2",
+    "@deepseek-ai/dsh-api-session-controller": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-connection": "0.2.2-rc.5",
     "@deepseek-ai/dsh-credentials": "0.2.0-rc.2",
     "@deepseek-ai/dsh-host-webserver": "0.2.0-rc.2",
     "@deepseek-ai/dsh-sandbox-policy": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-session": "0.2.1-rc.5",
-    "@deepseek-ai/dsh-session-persistence": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-scope": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-session": "0.2.2-rc.5",
+    "@deepseek-ai/dsh-session-persistence": "0.2.2-rc.5",
     "@deepseek-ai/dsh-skill": "0.2.1-rc.2",
     "@deepseek-ai/dsh-storage-domain": "0.2.0-rc.2",
     "@deepseek-ai/dsh-tools": "0.2.0-rc.2",
     "@deepseek-ai/dsh-user-approval": "0.2.0-rc.2",
+    "@deepseek-ai/dsh-workspace": "0.2.2-rc.5",
     "@types/node": "^26.6.5",
     "@types/ws": "^8.18.2",
     "dsh-context-care": "https://github.com/leolee9086/dsh-context-care/releases/download/v0.14.18/dsh-context-care-0.14.18.tgz",
@@ -90,9 +93,11 @@
     }
   },
   "dependencies": {
+    "@deepseek-ai/dsh-session-log-export": "0.2.2-rc.5",
     "@leolee9086/rebec": "0.1.2",
     "@leolee9086/sac-path-router": "^0.2.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
+    "@zip.js/zip.js": "2.8.11",
     "ajv": "^8.20.0",
     "dsh-session-sy": "0.1.2",
     "json-rpc-2.0": "^1.8.1",
