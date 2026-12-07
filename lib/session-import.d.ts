@@ -17,7 +17,7 @@ export interface ImportPorts {
     /** 在已绑定的内核上执行一次调用，返回内核信封里的 data。 */
     call: (path: string, payload: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
     /** 读会话的头与事件；大会话按事件区间分成多段，会话不存在时抛错。 */
-    readSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionParts[]>;
+    readSession: (sessionId: string, signal?: AbortSignal) => Promise<readonly SessionParts[]>;
     /** rebec：会话头与事件 → .sy 文档 JSON 文本。 */
     render: (parts: SessionParts, spin: boolean, assets: string | undefined, signal?: AbortSignal) => Promise<string>;
     /** 工作区资源目录（<workspaceDir>/data/assets）；取不到就不落图片。 */
@@ -94,11 +94,4 @@ export declare function zipFiles(files: readonly {
 }[]): Buffer;
 /** 单条目 zip：`zipFiles` 的薄包装。 */
 export declare function zipSingle(name: string, bytes: Uint8Array): Buffer;
-/**
- * 导入一段会话，必要时拆成多篇。
- *
- * 一个渲染成几百 MB 的会话没法当一条字符串处理（napi 转不了、V8 也存不下），
- * 所以按事件区间分出来的每一段各渲染一篇文档，标题带序号。
- * `importSY` 不返回文档 id，导入后按完整路径逐篇读回；任一篇读不回来就算失败。
- */
-export declare function importSession(ports: ImportPorts, request: ImportRequest): Promise<ImportResult>;
+export declare function importSession(ports: ImportPorts, request: ImportRequest, transferId?: string): Promise<ImportResult>;

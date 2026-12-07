@@ -5,5 +5,5 @@ export interface SnapshotPart {
     readonly header: SessionHeader;
     readonly events: readonly SessionEvent[];
 }
-/** 同一快照重试得到可核对的附件。原生导出的资源发现按页执行，归档内每个路径只写一次。 */
+/** 用官方导出发现引用资源，跨页重复的资源在 ZIP 中只写一次。 */
 export declare function writeSessionArchive(path: string, deps: SessionLogExportReady, parts: readonly SnapshotPart[], signal?: AbortSignal): Promise<LogArchive>;

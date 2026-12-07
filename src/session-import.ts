@@ -35,7 +35,7 @@ export interface ImportPorts {
   /** 在已绑定的内核上执行一次调用，返回内核信封里的 data。 */
   call: (path: string, payload: Record<string, unknown>, signal?: AbortSignal) => Promise<unknown>;
   /** 读会话的头与事件；大会话按事件区间分成多段，会话不存在时抛错。 */
-  readSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionParts[]>;
+  readSession: (sessionId: string, signal?: AbortSignal) => Promise<readonly SessionParts[]>;
   /** rebec：会话头与事件 → .sy 文档 JSON 文本。 */
   render: (parts: SessionParts, spin: boolean, assets: string | undefined, signal?: AbortSignal) => Promise<string>;
   /** 工作区资源目录（<workspaceDir>/data/assets）；取不到就不落图片。 */
@@ -257,13 +257,16 @@ export function zipSingle(name: string, bytes: Uint8Array): Buffer {
  * 所以按事件区间分出来的每一段各渲染一篇文档，标题带序号。
  * `importSY` 不返回文档 id，导入后按完整路径逐篇读回；任一篇读不回来就算失败。
  */
-export async function importSession(ports: ImportPorts, request: ImportRequest): Promise<ImportResult> {
+/** 迁移有附件要挂，必须能从同名文档中认出这一批新文档。 */
+const TRANSFER_ATTR = "custom-dsh-session-transfer";
+
+export async function importSession(ports: ImportPorts, request: ImportRequest, transferId?: string): Promise<ImportResult> {
   const { sessionId, title, signal } = request;
   const target = await resolveTarget(ports, signal);
   const parts = await ports.readSession(sessionId, signal);
   if (parts.length === 0) throw new Error(`会话 ${sessionId} 没有可导入的事件`);
   const name = safeTitle(title, sessionId);
-  const toPath = await parentFile(ports, target.notebook, target.hpath, signal);
+  const toPath = await parentFile(ports, target.notebook, target.hpath, signal, transferId !== undefined);
   const assets = await ports.assetsDir(signal);
   // 一次导入多篇：所有 .sy 放进同一个顶层目录，一次 importSY 全部交出去。
   // 每段的 header 时间已按序号错开，块 ID 不会互相覆盖。
@@ -272,8 +275,9 @@ export async function importSession(ports: ImportPorts, request: ImportRequest):
     signal?.throwIfAborted();
     // 文档名里不能带「/」：zip 条目名会把它当成目录分隔符。所以用序号而不是「1/3」。
     const partName = parts.length === 1 ? name : `${name}（${index + 1}）`;
-    const sy = await ports.render({ header: segmentHeader(part.header, index), events: part.events }, target.spin, assets, signal);
-    files.push({ name: `parts/${partName}.sy`, bytes: Buffer.from(withTitle(sy, partName), "utf8"), partName });
+    const attrs = transferId === undefined ? undefined : { [TRANSFER_ATTR]: `${transferId}-${index + 1}` };
+    const sy = await ports.render({ header: segmentHeader(part.header, index), events: part.events }, attrs === undefined && target.spin, assets, signal);
+    files.push({ name: `parts/${partName}.sy`, bytes: Buffer.from(withTitle(sy, partName, attrs), "utf8"), partName, attrs });
   }
   signal?.throwIfAborted();
   await ports.importZip({
@@ -287,9 +291,20 @@ export async function importSession(ports: ImportPorts, request: ImportRequest):
     const path = documentPath(target.hpath, file.partName);
     const ids = await ports.call("/api/filetree/getIDsByHPath", { notebook: target.notebook, path }, signal);
     if (!Array.isArray(ids) || ids.length === 0) throw new Error(`导入完成，但在 ${path} 没有找到文档`);
-    const docId = ids[0];
-    if (typeof docId !== "string") throw new Error("文档 id 不是字符串");
-    documents.push({ docId, path });
+    if (file.attrs === undefined) {
+      const docId = ids[0];
+      if (typeof docId !== "string") throw new Error("文档 id 不是字符串");
+      documents.push({ docId, path });
+      continue;
+    }
+    const matches: string[] = [];
+    for (const id of ids) {
+      if (typeof id !== "string") throw new Error("文档 id 不是字符串");
+      const attrs = record(await ports.call("/api/attr/getBlockAttrs", { id }, signal), "导入文档属性");
+      if (attrs[TRANSFER_ATTR] === file.attrs[TRANSFER_ATTR]) matches.push(id);
+    }
+    if (matches.length !== 1) throw new Error(`在 ${path} 无法唯一定位本次导入的文档`);
+    documents.push({ docId: matches[0]!, path });
   }
   return { documents };
 }

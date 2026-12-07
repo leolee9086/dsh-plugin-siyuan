@@ -45,9 +45,8 @@ export interface SessionImportOptions {
     /** 会话头与事件 → .sy 文档 JSON 文本。 */
     render: ImportPorts["render"];
 }
-/** 仅供宿主接线：用临时文件承载日志附件，删除权仍归持久化服务。 */
+/** 仅供宿主接线：归档并准备导出的原生日志。 */
 export interface SessionMoveSource {
-    available(): boolean;
     capture(sessionId: string, zipPath: string, signal: AbortSignal): Promise<MoveSnapshot>;
 }
 export type { Kernel } from "./control-state.js";
@@ -154,7 +153,6 @@ export declare class KernelManager {
     private withImportConnection;
     private importPorts;
     private importMultipart;
-    private verifyImportedAsset;
     /** 会话从独立选择的规则核心接收内容，规则自身再筛选适用会话。 */
     acceptsReminder(kernelId: string, sessionId: string): boolean;
     publicState(): Promise<{

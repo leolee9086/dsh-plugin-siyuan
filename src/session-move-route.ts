@@ -9,7 +9,6 @@ const reply = (value: unknown, status = 200) => Response.json(value, { status, h
 
 export function sessionMoveRoute(manager: KernelManager, source: SessionMoveSource, render: SessionImportOptions["render"]) {
   return async (request: Request) => {
-    if (request.method === "GET") return reply({ available: source.available() });
     try {
       ManagementInput.requireJson(request.headers.get("content-type") ?? undefined);
       if (!request.body) throw new Error("缺少请求体");

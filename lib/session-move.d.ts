@@ -1,23 +1,20 @@
 import { type ImportPorts, type ImportRequest, type ImportResult, type SessionParts } from "./session-import.js";
-export type DeleteResult = "deleted" | "missing" | "changed" | "in-use" | "unsupported";
 export interface LogArchive {
     readonly filename: string;
     readonly file: Blob;
-    readonly digest: string;
-    readonly sourceDigest: string;
 }
 export interface MoveSnapshot {
     readonly parts: readonly SessionParts[];
     archive(signal?: AbortSignal): Promise<LogArchive>;
-    deleteOriginal(signal?: AbortSignal): Promise<DeleteResult>;
+    deleteOriginal(signal?: AbortSignal): Promise<void>;
 }
 export interface MovePorts extends Omit<ImportPorts, "readSession" | "assetsDir"> {
+    /** 通过宿主公开的归档入口，再取得这轮迁移的源文件与会话内容。 */
     capture(sessionId: string, signal?: AbortSignal): Promise<MoveSnapshot>;
     upload(archive: LogArchive, docId: string, signal?: AbortSignal): Promise<string>;
-    verifyAsset(path: string, archive: LogArchive, signal?: AbortSignal): Promise<void>;
 }
-/** 从一个快照生成正文和附件。只有全部读回成功才进入宿主的条件删除。 */
-declare function run(ports: MovePorts, { sessionId, title, signal }: ImportRequest): Promise<ImportResult>;
+/** 嵌入的是本次上传返回的附件地址。内核确认写入后即可删除原日志。 */
+declare function run(ports: MovePorts, request: ImportRequest): Promise<ImportResult>;
 export declare const SessionMove: Readonly<{
     run: typeof run;
 }>;

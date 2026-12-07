@@ -1,5 +1,5 @@
 /** 宿主共享的核心管理器。公共服务开放受控 invoke，提醒来源使用内部专用读取。 */
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +12,7 @@ import { KernelPushHub, type KernelWatch } from "./push.js";
 import { TAG, type SkillBody, type SkillDocument, type SkillLink } from "./skills.js";
 import { normalizeConfig, KernelError, KernelAccessError, callKernel } from "./api.js";
 import { importSession as runImport, type ImportResult, type ImportPorts } from "./session-import.js";
-import { SessionMove, type LogArchive, type MoveSnapshot } from "./session-move.js";
+import { SessionMove, type MoveSnapshot } from "./session-move.js";
 import { loadContract } from "./contract.js";
 import { SecretFilter } from "./secrets.js";
 import { EndpointPolicy, type Endpoint, type Decision } from "./policy.js";
@@ -33,9 +33,8 @@ export interface SessionImportOptions {
   /** 会话头与事件 → .sy 文档 JSON 文本。 */
   render: ImportPorts["render"];
 }
-/** 仅供宿主接线：用临时文件承载日志附件，删除权仍归持久化服务。 */
+/** 仅供宿主接线：归档并准备导出的原生日志。 */
 export interface SessionMoveSource {
-  available(): boolean;
   capture(sessionId: string, zipPath: string, signal: AbortSignal): Promise<MoveSnapshot>;
 }
 export type { Kernel } from "./control-state.js";
@@ -443,7 +442,6 @@ export class KernelManager {
 
   /** 同一会话只允许一项迁移；卸载会先取消并收拢迁移，再关闭连接。 */
   async moveSession(sessionId: string, title: string, source: SessionMoveSource, render: ImportPorts["render"], caller: AbortSignal) {
-    if (!source.available()) throw new Error("当前 DSH 宿主不支持安全删除会话；仍可使用「归档并导入思源」");
     if (this.#moves.has(sessionId)) throw new Error("这轮会话正在导入，请等待完成");
     const signal = AbortSignal.any([caller, this.#moveLifetime.signal]);
     signal.throwIfAborted();
@@ -459,11 +457,13 @@ export class KernelManager {
             form.set("id", docId);
             form.set("file[]", archive.file, archive.filename);
             const value = await this.importMultipart(connection, "/api/asset/upload", form, inner);
-            const path = isRecord(value) && isRecord(value.succMap) ? value.succMap[archive.filename] : undefined;
-            if (typeof path !== "string") throw new Error("思源没有确认日志附件上传成功");
+            if (!isRecord(value) || !isRecord(value.succMap) || (Array.isArray(value.errFiles) && value.errFiles.length > 0)) {
+              throw new Error("思源没有确认日志附件上传成功");
+            }
+            const path = value.succMap[archive.filename];
+            if (typeof path !== "string") throw new Error("思源没有返回上传的日志附件地址");
             return path;
           },
-          verifyAsset: (path, archive, inner) => this.verifyImportedAsset(connection, path, archive, inner),
         }, { sessionId, title, signal }));
       } finally {
         // Windows 正在结束的 Blob 读取可能短暂持有文件句柄；不覆盖已经提交的迁移结果。
@@ -504,29 +504,6 @@ export class KernelManager {
     return callKernel({ json: () => connection.http.request(path, { method: "POST", body: form, signal, timeoutMs: 0 }) }, path);
   }
 
-  private async verifyImportedAsset(connection: SiYuanConnection, path: string, archive: LogArchive, signal?: AbortSignal) {
-    const response = await connection.http.request(`/${path}`, { signal, timeoutMs: 0 });
-    if (!response.ok || !response.body) {
-      await response.body?.cancel();
-      throw new Error(`思源不能下载已链接的聊天日志（HTTP ${response.status}）`);
-    }
-    const reader = response.body.getReader();
-    const hash = createHash("sha256");
-    let bytes = 0;
-    try {
-      for (;;) {
-        signal?.throwIfAborted();
-        const read = await reader.read();
-        if (read.done) break;
-        bytes += read.value.byteLength;
-        if (bytes > archive.file.size) throw new Error("思源返回的日志附件大于原始 ZIP");
-        hash.update(read.value);
-      }
-    } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
-    if (bytes !== archive.file.size || hash.digest("hex") !== archive.digest) {
-      throw new Error("思源上的日志 ZIP 与本次会话快照不一致");
-    }
-  }
   /** 会话从独立选择的规则核心接收内容，规则自身再筛选适用会话。 */
   acceptsReminder(kernelId: string, sessionId: string) {
     return !this.#closed && this.#state.kernels.some(kernel => kernel.id === kernelId && kernel.enabled)

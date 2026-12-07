@@ -98,13 +98,8 @@ window.__ModuleLoader__.load({
       });
       async function moveSession(sessionId, displayTitle) {
         try {
-          const capability = await fetch(MOVE_ROUTE, { credentials: "same-origin", cache: "no-store" });
-          if (!capability.ok || !(await capability.json()).available) {
-            toast("当前 DSH 宿主不支持安全删除会话；仍可使用「归档并导入思源」", "error");
-            return;
-          }
-          if (!window.confirm(`将「${displayTitle || sessionId}」导入思源？\n\n正文与日志 ZIP 确认可读取后，将永久删除 DSH 中的原始对话。`)) return;
-          toast("正在导入思源并验证会话日志…");
+          if (!window.confirm(`将「${displayTitle || sessionId}」归档并导入思源？\n\n导入正文并附上日志 ZIP 后，将永久删除 DSH 中的原始对话。`)) return;
+          toast("正在归档并导入思源…");
           const result = await post({ confirm: true, sessionId, title: displayTitle || sessionId }, undefined, MOVE_ROUTE);
           toast(`已导入思源（${result.documents.length} 篇并附日志 ZIP），原始对话已删除`);
         } catch (error) {

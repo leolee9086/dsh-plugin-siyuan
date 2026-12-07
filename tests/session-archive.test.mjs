@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,10 +32,6 @@ test("日志 ZIP 封装一份完整 JSONL，跨页引用的文件只写入一次
     assert.equal(root.id, header.id);
     assert.deepEqual(events, parts.flatMap(part => part.events));
     assert.equal(await attachment.getData(new TextWriter()), "binary fixture");
-    assert.equal(archive.digest, createHash("sha256").update(Buffer.from(await archive.file.arrayBuffer())).digest("hex"));
-    const retry = await writeSessionArchive(join(dir, "retry.zip"), deps, parts);
-    assert.equal(retry.sourceDigest, archive.sourceDigest);
-    assert.equal(retry.digest, archive.digest);
   } finally { await reader.close(); }
 }));
 
