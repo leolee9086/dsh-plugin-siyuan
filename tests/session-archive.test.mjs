@@ -35,10 +35,48 @@ test("日志 ZIP 封装一份完整 JSONL，跨页引用的文件只写入一次
   } finally { await reader.close(); }
 }));
 
-test("原生导出缺少引用附件时不能继续迁移", () => withTemp(async dir => {
-  const deps = { attachments: { async *readFileStream() {
-    throw Object.assign(new Error("not found"), { code: "ATTACHMENT_NOT_FOUND" });
+test("跨页报告缺失引用，同时保留日志和可读附件", () => withTemp(async dir => {
+  const missing = (hex, name) => ({ type: "file", attachment: { attachmentId: "sha256:" + hex.repeat(64), name } });
+  const a = missing("b", "gone.txt");
+  const b = missing("c", "invalid.txt");
+  const events = [event(0, [ref, a]), event(1, [a, b])];
+  const deps = { attachments: { async *readFileStream({ name }) {
+    if (name === "fixture.txt") yield Buffer.from("retained");
+    else throw Object.assign(new Error(name), { code: name === "gone.txt" ? "ATTACHMENT_NOT_FOUND" : "INVALID_ATTACHMENT_REF" });
   } } };
-  await assert.rejects(writeSessionArchive(join(dir, "missing.zip"), deps,
-    [{ header, events: [event(0, [ref])] }]), /引用的资源缺失/);
+  const archive = await writeSessionArchive(join(dir, "missing.zip"), deps, events.map(item => ({ header, events: [item] })));
+  assert.equal(archive.missingAttachments, 2);
+  const reader = new ZipReader(new BlobReader(archive.file));
+  try {
+    const [log, attachment, report, ...extra] = await reader.getEntries();
+    assert.deepEqual(extra, []);
+    assert.equal(log.filename, SESSION_LOG_FILENAME);
+    assert.deepEqual((await log.getData(new TextWriter())).trimEnd().split("\n").slice(1).map(JSON.parse), events);
+    assert.equal(await attachment.getData(new TextWriter()), "retained");
+    assert.equal(report.filename, "attachments-missing.txt");
+    assert.deepEqual((await report.getData(new TextWriter())).trimEnd().split("\n"), [
+      "files/bb/" + "b".repeat(64) + "/gone.txt\tgone.txt",
+      "files/cc/" + "c".repeat(64) + "/invalid.txt\tinvalid.txt",
+    ]);
+  } finally { await reader.close(); }
+}));
+
+test("只含会话头的 ZIP 可读取", () => withTemp(async dir => {
+  const archive = await writeSessionArchive(join(dir, "empty.zip"), { attachments: {} }, [{ header, events: [] }]);
+  assert.equal(archive.missingAttachments, 0);
+  const reader = new ZipReader(new BlobReader(archive.file));
+  try {
+    const [log, ...extra] = await reader.getEntries();
+    assert.deepEqual(extra, []);
+    assert.equal(log.filename, SESSION_LOG_FILENAME);
+    const lines = (await log.getData(new TextWriter())).trimEnd().split("\n");
+    assert.equal(lines.length, 1);
+    assert.equal(JSON.parse(lines[0]).id, header.id);
+  } finally { await reader.close(); }
+}));
+
+test("真正的附件 I/O 失败仍会中止 ZIP", () => withTemp(async dir => {
+  const failure = Object.assign(new Error("cannot read attachment"), { code: "EIO" });
+  const deps = { attachments: { async *readFileStream() { throw failure; } } };
+  await assert.rejects(writeSessionArchive(join(dir, "io.zip"), deps, [{ header, events: [event(0, [ref])] }]), failure);
 }));

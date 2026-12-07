@@ -11,7 +11,7 @@ const docs = ["20261207120000-aaaaaaa", "20261207120000-bbbbbbb"];
 const title = "同名会话";
 const request = { sessionId: "session-test", title };
 
-function fixture({ parts = 1, failAt } = {}) {
+function fixture({ parts = 1, failAt, missingAttachments = 0 } = {}) {
   const oldDoc = "20261010120000-oldabcd";
   const live = new Map([[oldDoc, { Properties: { title: parts === 1 ? title : title + "（1）" }, paragraphs: ["旧正文"] }]]);
   const steps = [];
@@ -25,7 +25,7 @@ function fixture({ parts = 1, failAt } = {}) {
       action("archive");
       return {
         parts: Array.from({ length: parts }, (_, seq) => ({ header: { createdAt: 20 }, events: [{ seq }] })),
-        archive: async () => { action("zip"); return { filename: "dsh-session-log-test.zip", file: new Blob(["log"]) }; },
+        archive: async () => { action("zip"); return { filename: "dsh-session-log-test.zip", file: new Blob(["log"]), missingAttachments }; },
         deleteOriginal: async () => action("delete"),
       };
     },
@@ -46,7 +46,7 @@ function fixture({ parts = 1, failAt } = {}) {
           assert.equal(params.notebook, notebook);
           return [...live].filter(([, doc]) => "/" + doc.Properties.title === params.path).map(([id]) => id);
         case "/api/attr/getBlockAttrs":
-          return params.id === settings ? { "custom-dsh-import-spin": "true" } : live.get(params.id)?.Properties;
+          return params.id === settings ? { "custom-dsh-import-spin": "invalid" } : live.get(params.id)?.Properties;
         case "/api/block/appendBlock":
           action("link");
           live.get(params.parentID).paragraphs.push(params.data);
@@ -80,9 +80,10 @@ function fixture({ parts = 1, failAt } = {}) {
 }
 
 test("一次导入全部分篇；附件挂到本次首篇，提交后才删除", async () => {
-  const { ports, live, steps, oldDoc } = fixture({ parts: 2 });
+  const { ports, live, steps, oldDoc } = fixture({ parts: 2, missingAttachments: 2 });
   const result = await SessionMove.run(ports, request);
   assert.deepEqual(result.documents.map(doc => doc.docId), docs);
+  assert.equal(result.missingAttachments, 2);
   assert.deepEqual(steps, ["archive", "zip", "import", "upload", "link", "link", "flush links", "delete"]);
   assert.deepEqual(live.get(oldDoc).paragraphs, ["旧正文"]);
   assert.ok(live.get(docs[0]).paragraphs.includes("[会话日志（ZIP）](" + asset + ")"));

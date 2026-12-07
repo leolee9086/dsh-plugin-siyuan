@@ -149,7 +149,7 @@ export declare class KernelManager {
      */
     importSession(options: SessionImportOptions, signal?: AbortSignal): Promise<ImportResult>;
     /** 同一会话只允许一项迁移；卸载会先取消并收拢迁移，再关闭连接。 */
-    moveSession(sessionId: string, title: string, source: SessionMoveSource, render: ImportPorts["render"], caller: AbortSignal): Promise<ImportResult>;
+    moveSession(sessionId: string, title: string, source: SessionMoveSource, render: ImportPorts["render"], caller: AbortSignal): Promise<import("./session-move.js").MoveResult>;
     private withImportConnection;
     private importPorts;
     private importMultipart;

@@ -64,9 +64,10 @@ export declare function documentPath(hpath: string, title: string): string;
  * 决定这次导入落到哪里。
  *
  * 设置文档的位置就是目标位置，文档上的 `custom-dsh-import-hpath` 与 `custom-dsh-import-spin`
- * 可以覆盖父路径和 spin。没有设置文档时用最新日记所在的笔记本和目录，spin 默认关。
+ * 可以覆盖父路径和 spin。把事件另存为 ZIP 的迁移不读取 spin。
+ * 没有设置文档时用最新日记所在的笔记本和目录。
  */
-export declare function resolveTarget(ports: Pick<ImportPorts, "call">, signal?: AbortSignal): Promise<ImportTarget>;
+export declare function resolveTarget(ports: Pick<ImportPorts, "call">, signal?: AbortSignal, useSpin?: boolean): Promise<ImportTarget>;
 /**
  * 父路径对应的文档文件路径。
  *

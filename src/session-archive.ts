@@ -7,6 +7,8 @@ import { SESSION_LOG_FILENAME, serializeSessionLog, sessionLogZipEntries, sessio
 import type { SessionEvent, SessionHeader } from "@deepseek-ai/dsh-session";
 import type { LogArchive } from "./session-move.js";
 
+const missingFilename = "attachments-missing.txt";
+
 export interface SnapshotPart {
   readonly header: SessionHeader;
   readonly events: readonly SessionEvent[];
@@ -32,6 +34,7 @@ export async function writeSessionArchive(
   const first = parts[0];
   if (!first) throw new Error("会话没有可导出的日志");
   const header = first.header;
+  const missing = new Map<string, string>();
   const output = await open(path, "wx", 0o600);
   try {
     const zip = new ZipWriter(new WritableStream<Uint8Array>({ async write(bytes) {
@@ -52,14 +55,26 @@ export async function writeSessionArchive(
       const page = serializeSessionLog(header, events);
       for await (const entry of sessionLogZipEntries(deps, page, header.id, false, signal)) {
         if (entry.path === SESSION_LOG_FILENAME || seen.has(entry.path)) continue;
-        if (entry.path === "attachments-missing.txt") throw new Error("原生会话日志引用的资源缺失，无法完整迁移");
+        if (entry.path === missingFilename && "content" in entry) {
+          // 官方清单每行是 ZIP 路径、制表符、原因。跨页同一路径只报告一次。
+          for (const line of entry.content.split("\n")) {
+            if (!line) continue;
+            const name = line.split("\t", 1)[0]!;
+            if (!seen.has(name)) missing.set(name, line);
+          }
+          continue;
+        }
         const input = stream("chunks" in entry ? entry.chunks : ["data" in entry ? entry.data : Buffer.from(entry.content)]);
         await zip.add(entry.path, input, options);
         seen.add(entry.path);
+        missing.delete(entry.path);
       }
+    }
+    if (missing.size > 0) {
+      await zip.add(missingFilename, stream([Buffer.from([...missing.values()].join("\n") + "\n")]), options);
     }
     await zip.close();
   } finally { await output.close(); }
   return { file: await openAsBlob(path, { type: "application/zip" }),
-    filename: sessionLogZipFilename(header.id) };
+    filename: sessionLogZipFilename(header.id), missingAttachments: missing.size };
 }

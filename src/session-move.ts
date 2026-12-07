@@ -7,6 +7,12 @@ const assetURL = /^assets\/(?:[a-zA-Z0-9_.-]+\/)*[a-zA-Z0-9_.-]+\.zip(?:\?box=\d
 export interface LogArchive {
   readonly filename: string;
   readonly file: Blob;
+  /** ZIP 中缺失清单记录的引用资源数。 */
+  readonly missingAttachments: number;
+}
+
+export interface MoveResult extends ImportResult {
+  readonly missingAttachments: number;
 }
 
 export interface MoveSnapshot {
@@ -22,7 +28,7 @@ export interface MovePorts extends Omit<ImportPorts, "readSession" | "assetsDir"
 }
 
 /** 嵌入的是本次上传返回的附件地址。内核确认写入后即可删除原日志。 */
-async function run(ports: MovePorts, request: ImportRequest): Promise<ImportResult> {
+async function run(ports: MovePorts, request: ImportRequest): Promise<MoveResult> {
   const { sessionId, signal } = request;
   const source = await ports.capture(sessionId, signal);
   const archive = await source.archive(signal);
@@ -48,7 +54,7 @@ async function run(ports: MovePorts, request: ImportRequest): Promise<ImportResu
   } catch (error) {
     throw new Error(`已导入思源并附日志，未删除原会话：${error instanceof Error ? error.message : String(error)}`);
   }
-  return result;
+  return { ...result, missingAttachments: archive.missingAttachments };
 }
 
 export const SessionMove = Object.freeze({ run });

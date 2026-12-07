@@ -131,7 +131,7 @@ ORDER BY id LIMIT -1
 
 目标由普通笔记本中最新的 custom-dsh-sessions 设置文档决定；没有设置文档时使用普通笔记本中的最新日记。此版本不会从加密笔记本发现导入目标。
 
-此操作适用于 DSH 能定位到单个本地 JSONL 日志的会话。正在运行的会话需先停止活动；如果导入或附件挂载没有成功，原日志会保留。只想导入、不想删除原日志时，使用「归档并导入思源」。
+此操作适用于原版 DSH 能打开的本地 JSONL 会话，包括旧版、多代和只有会话头的日志。思源提交成功后，插件清理属于该会话的各代日志；历史附件已失效时，ZIP 带上缺失清单。正在运行的会话需先停止活动；导入或附件挂载失败时不会清理原日志。只想导入、不想删除原日志时，使用「归档并导入思源」。
 
 ## 工具箱协同
 
@@ -238,7 +238,7 @@ export async function apply(ctx) {
 如果 Windows 上旧版升级时报 `EPERM` 且路径指向 Rebec 或 `dsh-session-sy`，先在插件管理里停用思源插件，再完整退出并重新打开 DSH 一次，释放旧版宿主持有的原生扩展。随后在插件管理里更新并重新启用。用 Git 标签更新桌面插件时，可用桌面 CLI 安装新标签：
 
 ```powershell
-dsh plugin --profile desktop add 'github:leolee9086/dsh-plugin-siyuan#v0.8.25'
+dsh plugin --profile desktop add 'github:leolee9086/dsh-plugin-siyuan#v0.8.26'
 ```
 
 客户端通过 `./client` 和 `dsh.client` 声明加载。构建将官方思源 SVG 嵌入客户端，与宿主 JS、类型声明、契约一起放入 `lib/`。Host 接线从正式 DSH 包导入开发类型，提醒接口使用配套 context-care v0.14.18 发行归档的公开服务与来源类型，均以 `import type` 消除运行时依赖。

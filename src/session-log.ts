@@ -47,8 +47,8 @@ export async function readStoredSessionParts(persistence: SessionPersistence, id
     const parts: SnapshotPart[] = [];
     for (let offset = 0; ; offset += EVENTS_PER_PART) {
       const { events } = await handle.read(offset, EVENTS_PER_PART, options);
-      if (events.length === 0) break;
-      parts.push({ header: handle.header, events });
+      // 持久化会话可以只有头；整页读完后的空尾页不另建文档。
+      if (offset === 0 || events.length > 0) parts.push({ header: handle.header, events });
       if (events.length < EVENTS_PER_PART) break;
     }
     return parts;
