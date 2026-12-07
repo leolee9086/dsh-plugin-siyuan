@@ -32,8 +32,20 @@ test("保存失败保留两项密码，直接重试成功后清空并显示保�
 });
 
 
-// 使用生产领域入口和真实 React，只注入界面已有的网络端口。
-async function mount(t, ports) {
+test("会话顶栏只显示图标，点击打开该会话的思源活动", async t => {
+  const opened = [];
+  const view = await mount(t, {}, ui => React.createElement(ui.ActivityOpener, {
+    sessionId: "session-2", openActivity: sessionId => opened.push(sessionId),
+  }));
+  const opener = view.document.querySelector('button[aria-label="打开思源活动"]');
+  assert.ok(opener.querySelector("img"));
+  assert.equal(opener.textContent, "");
+  await view.click("打开思源活动");
+  assert.deepEqual(opened, ["session-2"]);
+});
+
+// 使用生产领域入口和真实 React，操作通过组件端口传入。
+async function mount(t, ports, render = ui => React.createElement(ui.Main)) {
   const dom = new JSDOM('<div id="app"></div>');
   const previous = { window: globalThis.window, document: globalThis.document, act: globalThis.IS_REACT_ACT_ENVIRONMENT };
   globalThis.window = dom.window; globalThis.document = dom.window.document; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,7 +55,7 @@ async function mount(t, ports) {
     globalThis.window = previous.window; globalThis.document = previous.document; globalThis.IS_REACT_ACT_ENVIRONMENT = previous.act;
   });
   const ui = createClientUI(React, { icon: "fixture.svg", ...ports });
-  await act(async () => root.render(React.createElement(ui.Main)));
+  await act(async () => root.render(render(ui)));
   return { document: dom.window.document, click: async label => act(async () => {
     const button = [...dom.window.document.querySelectorAll("button")].find(item => item.getAttribute("aria-label") === label || item.textContent === label);
     assert.ok(button, label); button.click();

@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
       const result = await response.json(); if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`); return result;
     }
     // 构建嵌入同一份工厂，测试直接 import 此工厂；不为测试复制组件实现。
-    const { Main, Activity, Icon, ToolCall, ArchiveImportMenuItem } = (__SIYUAN_UI_FACTORY__)(React, { get, post, icon: ICON });
+    const { Main, Activity, ActivityOpener, Icon, ToolCall, ArchiveImportMenuItem } = (__SIYUAN_UI_FACTORY__)(React, { get, post, icon: ICON });
     // 插槽里没有 toast，这里自己挂一条，几秒后移除；结果必须让人看见，不能只留在控制台。
     function toast(text, tone) {
       const node = document.createElement("div"); node.className = "sy-toast"; node.dataset.tone = tone === "error" ? "error" : "ok";
@@ -43,6 +43,10 @@ window.__ModuleLoader__.load({
 .sy-filters{display:grid;grid-template-columns:minmax(160px,2fr) minmax(90px,1fr) minmax(120px,1fr) minmax(100px,1fr);gap:10px;margin:16px 0}.sy-endpoint{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,auto);gap:16px;padding:16px 0;border-bottom:1px solid var(--sy-border)}.sy-endpoint strong{display:block;margin:6px 0}.sy-tag{font-size:11px;padding:2px 6px;border-radius:4px;background:var(--sy-bg);color:var(--sy-muted)}.sy-confirm{max-width:320px;margin-top:10px;line-height:1.6}.sy-confirm button{margin:8px 6px 0 0}
 .sy-activity{padding:18px}.sy-activity .sy-shell{max-width:780px}.sy-activity .sy-heading{margin-bottom:16px;gap:10px}.sy-activity .sy-heading h2{font-size:17px;letter-spacing:0}.sy-activity .sy-heading-icon{width:36px;height:36px;border-radius:10px}.sy-activity-controls{padding:14px}.sy-activity-controls .sy-field+.sy-field{margin-top:12px}.sy-activity-controls details{margin-top:12px}.sy-activity-controls details .sy-note{margin-top:7px}.sy-results-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 10px;color:var(--sy-muted);font-size:12px}.sy-pagination{display:flex;gap:5px}.sy-pagination button{min-height:28px;padding:4px 8px;font-size:12px}.sy-record{padding:14px;margin-bottom:10px}.sy-record-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.sy-record-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.sy-record-title strong{font-size:13px;overflow-wrap:anywhere}.sy-record-time{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:11px;color:var(--sy-muted)}.sy-record-head>button{font-size:11px;min-height:28px;flex-shrink:0;padding:4px 7px}.sy-record-endpoints{display:flex;flex-direction:column;gap:7px;margin-top:12px;padding:10px;background:var(--sy-bg);border-radius:7px}.sy-endpoint-line{display:flex;gap:7px;align-items:baseline;min-width:0}.sy-endpoint-line code{font-size:11px;overflow-wrap:anywhere}.sy-method{font-size:10px;color:var(--sy-accent);font-weight:650;flex-shrink:0}.sy-authorization{font-size:11px;color:var(--sy-muted);margin-top:3px}.sy-record .sy-alert{margin:10px 0 0}.sy-record-footer{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.sy-record-footer details{max-width:100%;width:auto}.sy-record-footer details[open]{width:100%;padding-top:6px}.sy-record-footer details .sy-mono{margin-top:5px;font-size:11px;color:var(--sy-muted)}.sy-resources{display:flex;gap:7px;flex-wrap:wrap;font-size:11px}.sy-empty{text-align:center;padding:30px 16px;color:var(--sy-muted);border:1px dashed var(--sy-border);border-radius:10px}.sy-empty strong{display:block;color:var(--sy-text);margin-bottom:5px}
 .sy-tool{padding:14px;background:var(--sy-card);border:1px solid var(--sy-border);border-radius:10px}
+.sy-activity-trigger{position:relative;display:inline-flex;flex:none}
+.sy-activity-trigger>button{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:28px;background:transparent;cursor:pointer}
+.sy-activity-trigger>button:hover,.sy-activity-trigger>button:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.08))}
+.sy-activity-trigger-error{position:absolute;inset-block-start:100%;inset-inline-end:0;z-index:1;width:max-content;max-width:min(240px,70vw);padding:6px 8px;border:1px solid var(--dsw-alias-border-secondary,#dce3ec);border-radius:var(--dsw-radius-md,6px);background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-state-error-primary,#b43b42);font-size:12px}
 .sy-menu-row{position:relative}
 .sy-menu-item{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;padding:6px 8px;border:none;border-radius:var(--dsw-radius-md,6px);background:transparent;cursor:pointer;font-family:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary,inherit);text-align:left}
 .sy-menu-item:hover:not(:disabled),.sy-menu-item:focus-visible:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.06));outline:none}
@@ -135,18 +139,10 @@ window.__ModuleLoader__.load({
         scope.effect(() => scope.get("sidebarRightTabs").register({ id: kind, kind, title: () => "思源活动" }), "siyuan: activity type");
         scope.slots.inject("sidebar.right.pane.tab", () => scope.slots.register({ name: "sidebar.right.pane.tab", key: kind, inject: injected }, Activity));
         scope.slots.inject("sidebar.right.pane.tab.title", () => scope.slots.register({ name: "sidebar.right.pane.tab.title", key: kind }, () => h("span", null, "思源活动")));
-        function Opener({ wide }) {
-          const [error, setError] = React.useState("");
-          return h(React.Fragment, null, h("button", { type: "button", onClick: () => {
-            try {
-              openActivity(sidebar.mounted.getSnapshot());
-              setError("");
-            } catch { setError("请先打开一个会话，再查看思源活动"); }
-          }, title: "本会话的思源活动", "aria-label": "思源活动", style: { display: "flex", alignItems: "center", gap: 6,
-            border: "none", background: "transparent", color: "inherit", cursor: "pointer", padding: 8 } }, h(Icon, {}), wide && "思源"),
-            error && h("span", { role: "alert", style: { fontSize: 12 } }, error));
-        }
-        scope.slots.inject("sidebar.footer.action", () => scope.slots.register({ name: "sidebar.footer.action", id: "siyuan-activity", order: 51, label: () => "思源" }, Opener));
+        scope.slots.inject("conversation.session.header.utilities", () => scope.slots.register({
+          name: "conversation.session.header.utilities", id: "siyuan-activity", order: 51,
+          inject: () => ({ openActivity }),
+        }, ActivityOpener));
       });
     }
     return { inject: ["slots"], apply };
