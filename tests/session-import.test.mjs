@@ -114,7 +114,7 @@ test("导入按目标落盘，并用文档差集读回新文档", async () => {
   const ports = {
     call,
     readSession: async () => [{ header: { id: "session-1" }, events: [] }],
-    render: (parts, spin, assets) => {
+    render: async (parts, spin, assets) => {
       seen.push("render");
       assert.equal(parts.header.id, "session-1");
       assert.equal(spin, false);

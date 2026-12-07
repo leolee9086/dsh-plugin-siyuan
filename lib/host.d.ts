@@ -1,6 +1,7 @@
 /** 这一组业务工具共享完整思源连接；数据原文在参数整理时保持不变。 */
 import type { Context } from "@deepseek-ai/cordis";
 import type { ReminderService } from "dsh-context-care/reminders";
+import { type BlockInspector } from "./rebec.js";
 import { SiYuanConnection } from "./connection.js";
 import { KernelManager } from "./manager.js";
 export declare const name = "dsh-plugin-siyuan";
@@ -13,7 +14,7 @@ declare module "@deepseek-ai/cordis" {
         toolGateway: Pick<Parameters<KernelManager["attachGateway"]>[0], "registerGroup">;
     }
 }
-export declare function createTools(connection: SiYuanConnection): {
+export declare function createTools(connection: SiYuanConnection, inspect?: BlockInspector): {
     name: string;
     description: string;
     parameters: Record<string, unknown>;

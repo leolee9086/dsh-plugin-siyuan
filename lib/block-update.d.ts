@@ -1,23 +1,16 @@
+import type { BlockInspector } from "./rebec.js";
 import { type ToolArgs } from "./tool.js";
 /** 已在发送更新前结束，不把拒绝误记成一次结果不明的写入。 */
 declare class BlockUpdateRejected extends Error {
 }
-declare function plan(args: ToolArgs): {
-    id: string;
-    shape: import("@leolee9086/rebec").BlockFragmentShape;
+declare function plan(args: ToolArgs, inspect: BlockInspector, signal?: AbortSignal): Promise<{
     needsTarget: boolean;
-    payload: {
-        lockType?: {} | null | undefined;
-        id: string;
-        dataType: string;
-        data: string;
-    };
-};
-/** Markdown/DOM 原文照转，内核负责 ID、属性和容器子块；这里只检查它会不会取走首块丢掉其余。 */
-declare function execute(args: ToolArgs, request: (path: string, payload: ToolArgs) => Promise<unknown>): Promise<unknown>;
+    execute: (request: SendBlockRequest) => Promise<unknown>;
+}>;
+type SendBlockRequest = (path: string, payload: ToolArgs) => Promise<unknown>;
+export type BlockUpdatePlan = Awaited<ReturnType<typeof plan>>;
 export declare const BlockUpdate: Readonly<{
     plan: typeof plan;
-    execute: typeof execute;
     targetInfoPath: "/api/block/getBlockTreeInfos";
     updatePath: "/api/block/updateBlock";
     Rejected: typeof BlockUpdateRejected;

@@ -11,9 +11,8 @@ import type {} from "@deepseek-ai/dsh-session";
 import type {} from "@deepseek-ai/dsh-session-persistence";
 import type { ReminderService } from "dsh-context-care/reminders";
 import { callKernel } from "./api.js";
-import { rebec } from "./rebec.js";
+import { Rebec, type BlockInspector } from "./rebec.js";
 import { readSessionParts } from "./session-log.js";
-import type { SessionParts } from "./session-import.js";
 import { SiYuanConnection } from "./connection.js";
 import { rpcTool } from "./rpc-tool.js";
 import { KernelManager, managedTools, DOMAIN_SPEC } from "./manager.js";
@@ -23,7 +22,7 @@ import { ReminderSources } from "./rules.js";
 import { SiYuanSkills } from "./skills.js";
 import { toolDef, requiredText as text, requiredId as id, optionalText, contentType, type ToolArgs } from "./tool.js";
 import { docImportTool } from "./doc-import.js";
-import { BlockUpdate } from "./block-update.js";
+import { BlockUpdate, type BlockUpdatePlan } from "./block-update.js";
 
 export const name = "dsh-plugin-siyuan";
 export const inject = ["tools", "storageDomain", "credentials", "sessions", "sessionPersistence"];
@@ -58,7 +57,14 @@ function blockResult(data: unknown) {
     note: "blockIds 是内核返回的事务操作 ID。一次操作可写入多个块，返回 ID 不代表全部生成块清单。" };
 }
 
-export function createTools(connection: SiYuanConnection) {
+export function createTools(connection: SiYuanConnection, inspect?: BlockInspector) {
+  return connectionTools(connection, async (args, signal) => {
+    if (!inspect) throw new Error("块更新需要 Rebec 检查器");
+    return BlockUpdate.plan(args, inspect, signal);
+  });
+}
+
+function connectionTools(connection: SiYuanConnection, prepareBlock: (args: ToolArgs, signal?: AbortSignal) => Promise<BlockUpdatePlan>) {
   const kernel = (path: string, payload: ToolArgs, signal?: AbortSignal) => callKernel(connection, path, payload, signal);
   return [
     toolDef("siyuan_query", "读取思源：notebooks 列笔记本；docs 按 notebook 列文档（默认最多64条，可用 limit/offset 分页）；search 全文搜索；sql 查询 SQL；read 读块 Kramdown；children 列子块。索引更新可能晚于写入成功。", parameters({
@@ -116,7 +122,8 @@ export function createTools(connection: SiYuanConnection) {
         await kernel("/api/filetree/renameDocByID", { id: target, title }, signal);
         return { id: target, title };
       }
-      return blockResult(await BlockUpdate.execute(args, (path, payload) => kernel(path, payload, signal)));
+      const plan = await prepareBlock(args, signal);
+      return blockResult(await plan.execute((path, payload) => kernel(path, payload, signal)));
     }),
     toolDef("siyuan_delete", "删除思源：block 删除指定块；doc 按 ID 删除文档及子块。操作影响真实存储，调用前核对 ID。", parameters({
       action: { type: "string", enum: ["block", "doc"] }, id: blockId,
@@ -137,8 +144,10 @@ export async function apply(ctx: Context, rawConfig: unknown) {
   if (ctx.get(SERVICE) !== undefined) throw new Error("siyuan 服务已存在");
   const reminderOptions = ReminderSources.options(rawConfig);
   const domain = await ctx.storageDomain.open(DOMAIN_SPEC);
-  const manager = new KernelManager(domain, ctx.credentials, async (connection, toolName, args, exec) => {
-    const tool = createTools(connection).find(item => item.name === toolName);
+  const engine = Rebec.open();
+  const prepareBlock = (args: ToolArgs, signal?: AbortSignal) => BlockUpdate.plan(args, engine.inspect, signal);
+  const manager = new KernelManager(domain, ctx.credentials, async (connection, toolName, args, exec, blockPlan) => {
+    const tool = connectionTools(connection, blockPlan ? async () => blockPlan : prepareBlock).find(item => item.name === toolName);
     if (!tool) throw new Error("未知思源工具");
     return tool.execute(args, exec);
   }, async (exec, reason, decision) => {
@@ -154,7 +163,7 @@ export async function apply(ctx: Context, rawConfig: unknown) {
       reason, displayReason: { en: reason, "zh-CN": reason }, signal: exec.signal });
     // 决定仍由宿主作出；补充 never 的原因，避免把无弹窗的策略拒绝称为人工拒绝。
     return outcome === "rejected" && policy === "never" ? "policy-never" : outcome;
-  });
+  }, prepareBlock);
   try { await manager.initialize(rawConfig); }
   catch (error) {
     const cause = manager.error(error);
@@ -163,10 +172,13 @@ export async function apply(ctx: Context, rawConfig: unknown) {
   }
   // 注册公共服务时只投影受控操作，不发布 config、HTTP、SDK client 或裸 socket。
   ctx.provide(SERVICE, Object.freeze({ invoke: manager.invoke.bind(manager) }));
-  ctx.effect(() => () => manager.close(), `${name}: manager`);
+  ctx.effect(() => async () => {
+    const released = engine.close();
+    try { await manager.close(); } finally { await released; }
+  }, `${name}: manager`);
   const template = new SiYuanConnection({});
   try {
-    for (const tool of managedTools(manager, createTools(template))) {
+    for (const tool of managedTools(manager, createTools(template, engine.inspect))) {
       ctx.effect(() => ctx.tools.register(tool), `${name}: ${tool.name}`);
     }
   } finally { await template.dispose(); }
@@ -206,7 +218,7 @@ export async function apply(ctx: Context, rawConfig: unknown) {
   const sessionImport = {
     readSession: (sessionId: string, signal?: AbortSignal) =>
       readSessionParts({ sessions: ctx.sessions, persistence: ctx.sessionPersistence }, sessionId, signal),
-    render: (parts: SessionParts, spin: boolean, assets: string | undefined) => rebec().render(parts, spin, assets),
+    render: engine.render,
   };
   // 与 gateway 同样延迟挂载界面路由，headless 模式不依赖 webServer。
   ctx.inject(["webServer", "connection"], scope => {

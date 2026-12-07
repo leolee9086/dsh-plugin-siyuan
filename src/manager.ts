@@ -9,14 +9,14 @@ import { SiYuanConnection } from "./connection.js";
 import { KernelPushHub, type KernelWatch } from "./push.js";
 import { TAG, type SkillBody, type SkillDocument, type SkillLink } from "./skills.js";
 import { normalizeConfig, KernelError, KernelAccessError, callKernel, type Envelope } from "./api.js";
-import { importSession as runImport, type ImportResult, type SessionParts } from "./session-import.js";
+import { importSession as runImport, type ImportResult, type ImportPorts } from "./session-import.js";
 import { loadContract } from "./contract.js";
 import { SecretFilter } from "./secrets.js";
 import { EndpointPolicy, type Endpoint, type Decision } from "./policy.js";
 const { endpoint, blockedHttp, cleanPath, identify, filterEndpoints } = EndpointPolicy;
 import { toolDef, type ToolArgs, type ToolExecution } from "./tool.js";
 import { GatewayPublication, type PublicationPort } from "./gateway-publication.js";
-import { BlockUpdate } from "./block-update.js";
+import { BlockUpdate, type BlockUpdatePlan } from "./block-update.js";
 
 export type Execution = ToolExecution;
 /** 导入一段会话需要、但思源领域给不出的两件东西：会话日志与渲染。 */
@@ -26,9 +26,9 @@ export interface SessionImportOptions {
   /** 会话标题，用作文档名。 */
   title: string;
   /** 读会话的头与事件；大会话按事件区间分成多段。 */
-  readSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionParts[]>;
+  readSession: ImportPorts["readSession"];
   /** 会话头与事件 → .sy 文档 JSON 文本。 */
-  render: (parts: SessionParts, spin: boolean, assets: string | undefined) => string;
+  render: ImportPorts["render"];
 }
 export type { Kernel } from "./control-state.js";
 import { ControlState, type Kernel, type State, type Activity } from "./control-state.js";
@@ -53,7 +53,7 @@ export type Credentials = Pick<CredentialProvider, "set" | "unset"> & {
   describe(...args: Parameters<CredentialProvider["describe"]>):
     Promise<Pick<Awaited<ReturnType<CredentialProvider["describe"]>>, "configured" | "writable">>;
 };
-type Runner = (connection: SiYuanConnection, name: string, args: ToolArgs, exec?: Execution) => Promise<{ summary: string }>;
+type Runner = (connection: SiYuanConnection, name: string, args: ToolArgs, exec?: Execution, blockPlan?: BlockUpdatePlan) => Promise<{ summary: string }>;
 function refFor(id: string, kind: "token" | "authCode" = "token"): CredentialRef {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error("思源核心 ID 无效");
   const suffix = kind === "authCode" ? "_AUTHCODE" : "";
@@ -159,7 +159,8 @@ export class KernelManager {
   #writeChain: Promise<unknown> = Promise.resolve();
   readonly contract = loadContract();
   constructor(private domain: Domain, private credentials: Credentials, private run: Runner,
-    private approve?: (exec: Execution, reason: string, decision: Decision) => Promise<string>) {
+    private approve?: (exec: Execution, reason: string, decision: Decision) => Promise<string>,
+    private prepareBlock?: (args: ToolArgs, signal?: AbortSignal) => Promise<BlockUpdatePlan>) {
     this.#config = checkedTable(domain.table("config"), DOMAIN_SPEC.tables.config.valueSchema);
     this.#activity = checkedTable(domain.table("activity"), DOMAIN_SPEC.tables.activity.valueSchema);
   }
@@ -759,9 +760,14 @@ export class KernelManager {
       if (kernel !== this.kernel(kernel.id)) throw new Error("连接绑定期间核心配置已变化，请重新调用");
       if (this.#closed || !kernel.enabled) throw new Error("思源核心已停用或管理器已卸载");
       // 离线声明与校验不连接内核，拒绝调用不会先发送业务请求。
+      let blockPlan: BlockUpdatePlan | undefined;
+      if (name === "siyuan_update" && args.action === "block") {
+        if (!this.prepareBlock) throw new Error("块更新需要 Rebec 检查器");
+        blockPlan = await this.prepareBlock(args, exec?.signal);
+      }
       const shape = new SiYuanConnection({ ...kernel, token: "" });
       try {
-        activity.endpoints = await identify(name, args, (method, path) => shape.http.describe(method, path));
+        activity.endpoints = await identify(name, args, (method, path) => shape.http.describe(method, path), blockPlan);
         // 完整参数已由注册模板离线校验，原工具在执行时仍会再次校验。
       } finally { await shape.dispose(); }
       requireRevision(revision, this.#state.revision, this.#closed, "端点识别期间配置已变化，请重新调用");
@@ -789,7 +795,7 @@ export class KernelManager {
       await this.#writeChain;
       requireRevision(revision, this.#state.revision, this.#closed, "执行前授权配置已变化，请重新调用");
       sent = true;
-      const output = await this.run(connection, name, args, exec);
+      const output = await this.run(connection, name, args, exec, blockPlan);
       let parsed: unknown;
       try { parsed = JSON.parse(output.summary); } catch { parsed = output.summary; }
       const projected = name === "siyuan_rpc" && args.channel === "mcp"

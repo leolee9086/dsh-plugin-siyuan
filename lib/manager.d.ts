@@ -3,7 +3,7 @@ import type { Domain as StorageDomain, KvTable } from "@deepseek-ai/dsh-storage-
 import { SiYuanConnection } from "./connection.js";
 import { type KernelWatch } from "./push.js";
 import { type SkillBody, type SkillDocument } from "./skills.js";
-import { type ImportResult, type SessionParts } from "./session-import.js";
+import { type ImportResult, type ImportPorts } from "./session-import.js";
 import { type Endpoint, type Decision } from "./policy.js";
 declare const filterEndpoints: (items: Endpoint[], grants: import("./policy.js").Grant[], kernelId: string, filter: {
     query?: string;
@@ -31,6 +31,7 @@ declare const filterEndpoints: (items: Endpoint[], grants: import("./policy.js")
 };
 import { toolDef, type ToolArgs, type ToolExecution } from "./tool.js";
 import { type PublicationPort } from "./gateway-publication.js";
+import { type BlockUpdatePlan } from "./block-update.js";
 export type Execution = ToolExecution;
 /** 导入一段会话需要、但思源领域给不出的两件东西：会话日志与渲染。 */
 export interface SessionImportOptions {
@@ -39,9 +40,9 @@ export interface SessionImportOptions {
     /** 会话标题，用作文档名。 */
     title: string;
     /** 读会话的头与事件；大会话按事件区间分成多段。 */
-    readSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionParts[]>;
+    readSession: ImportPorts["readSession"];
     /** 会话头与事件 → .sy 文档 JSON 文本。 */
-    render: (parts: SessionParts, spin: boolean, assets: string | undefined) => string;
+    render: ImportPorts["render"];
 }
 export type { Kernel } from "./control-state.js";
 import { type State, type Activity } from "./control-state.js";
@@ -67,7 +68,7 @@ export type Credentials = Pick<CredentialProvider, "set" | "unset"> & {
     resolve(...args: Parameters<CredentialProvider["resolve"]>): Promise<Pick<NonNullable<Awaited<ReturnType<CredentialProvider["resolve"]>>>, "value"> | undefined>;
     describe(...args: Parameters<CredentialProvider["describe"]>): Promise<Pick<Awaited<ReturnType<CredentialProvider["describe"]>>, "configured" | "writable">>;
 };
-type Runner = (connection: SiYuanConnection, name: string, args: ToolArgs, exec?: Execution) => Promise<{
+type Runner = (connection: SiYuanConnection, name: string, args: ToolArgs, exec?: Execution, blockPlan?: BlockUpdatePlan) => Promise<{
     summary: string;
 }>;
 export declare class KernelManager {
@@ -76,6 +77,7 @@ export declare class KernelManager {
     private credentials;
     private run;
     private approve?;
+    private prepareBlock?;
     watchKernels: KernelWatch;
     /** 可选网关出现/消失时仅挂载/释放扩展工具，五个基础工具始终独立可用。 */
     attachGateway(port: PublicationPort): () => void;
@@ -100,7 +102,7 @@ export declare class KernelManager {
     }>;
     defineTool(name: string, validate: (args: unknown) => boolean): void;
     readonly contract: import("./contract.js").Contract;
-    constructor(domain: Domain, credentials: Credentials, run: Runner, approve?: ((exec: Execution, reason: string, decision: Decision) => Promise<string>) | undefined);
+    constructor(domain: Domain, credentials: Credentials, run: Runner, approve?: ((exec: Execution, reason: string, decision: Decision) => Promise<string>) | undefined, prepareBlock?: ((args: ToolArgs, signal?: AbortSignal) => Promise<BlockUpdatePlan>) | undefined);
     initialize(rawConfig: unknown): Promise<void>;
     private refreshSecrets;
     private kernel;

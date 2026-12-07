@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EndpointPolicy as policy } from "../../lib/policy.js";
 import { SiYuanConnection } from "../../lib/connection.js";
+import { BlockUpdate } from "../../lib/block-update.js";
+import { Rebec } from "../../lib/rebec.js";
 
 test("认证头按完整名称拒绝，包含敏感词的业务头可正常传入", async () => {
   for (const name of ["Authorization", "proxy-authorization", " Cookie ", "set-cookie", "x-api-key", "X_Auth_Token", "access_token", "token"]) {
@@ -29,10 +31,16 @@ test("CRUD 和原始 HTTP 识别为同一授权端点，识别不联网", async 
 });
 
 test("有歧义的块更新先声明块类型读取，单块不新增权限", async () => {
-  const args = { action: "block", id: "20261011180002-abcdefg" };
-  const paths = async data => (await policy.identify("siyuan_update", { ...args, data })).map(item => item.path);
-  assert.deepEqual(await paths("单块"), ["/api/block/updateBlock"]);
-  assert.deepEqual(await paths("一\n\n二"), ["/api/block/getBlockTreeInfos", "/api/block/updateBlock"]);
+  const engine = Rebec.open();
+  const paths = async data => {
+    const args = { action: "block", id: "20261011180002-abcdefg", data };
+    const plan = await BlockUpdate.plan(args, engine.inspect);
+    return (await policy.identify("siyuan_update", args, undefined, plan)).map(item => item.path);
+  };
+  try {
+    assert.deepEqual(await paths("单块"), ["/api/block/updateBlock"]);
+    assert.deepEqual(await paths("一\n\n二"), ["/api/block/getBlockTreeInfos", "/api/block/updateBlock"]);
+  } finally { await engine.close(); }
 });
 
 test("默认询问且不跨核心，显式拒绝和允许保留各自行为", async () => {

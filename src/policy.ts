@@ -1,6 +1,6 @@
 /** 逐端点声明。目录可扩展；目录发现与授予权限是两个独立动作。 */
 import type { ToolArgs } from "./tool.js";
-import { BlockUpdate } from "./block-update.js";
+import { BlockUpdate, type BlockUpdatePlan } from "./block-update.js";
 
 const decisions = ["deny", "ask", "ask-full-access", "allow"] as const;
 export type Decision = typeof decisions[number];
@@ -62,13 +62,15 @@ function text(value: unknown): string {
   return value;
 }
 async function identify(tool: string, args: ToolArgs,
-  describe?: (method: string, path: string) => Promise<{ spec?: { path: string } }>): Promise<Endpoint[]> {
+  describe?: (method: string, path: string) => Promise<{ spec?: { path: string } }>,
+  blockPlan?: BlockUpdatePlan): Promise<Endpoint[]> {
   if (tool !== "siyuan_rpc") {
     const path = CRUD[tool]?.[String(args.action)];
     if (!path) throw new Error("未知思源操作");
     const write = endpoint("http", "POST", path);
-    if (tool === "siyuan_update" && args.action === "block" && BlockUpdate.plan(args).needsTarget) {
-      return [endpoint("http", "POST", BlockUpdate.targetInfoPath), write];
+    if (tool === "siyuan_update" && args.action === "block") {
+      if (!blockPlan) throw new Error("缺少块更新计划");
+      if (blockPlan.needsTarget) return [endpoint("http", "POST", BlockUpdate.targetInfoPath), write];
     }
     return [write];
   }

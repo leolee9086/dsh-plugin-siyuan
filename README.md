@@ -225,6 +225,10 @@ export async function apply(ctx) {
 
 在 DSH 插件管理中安装 `dsh-plugin-siyuan`；通过 GitHub 安装的条目可沿原来源升级。两种来源都由 pnpm 从 npm 解析 rebec 与会话适配器。
 
+块检查和会话渲染共用一个按需启动的 Rebec 进程。停用或更新插件时，宿主等待这个进程退出，再替换依赖。
+
+如果 Windows 上旧版升级时报 `EPERM` 且路径指向 Rebec 或 `dsh-session-sy`，先在插件管理里停用思源插件，再完整退出并重新打开 DSH 一次，释放旧版宿主持有的原生扩展。随后在插件管理里更新并重新启用。若旧条目从 Git 标签安装而没有「更新」按钮，在同一界面移除旧条目，再从原仓库的新版完整提交安装；此后可直接点「更新」。
+
 客户端通过 `./client` 和 `dsh.client` 声明加载。构建将官方思源 SVG 嵌入客户端，与宿主 JS、类型声明、契约一起放入 `lib/`。Host 接线从正式 DSH 包导入开发类型，提醒接口使用配套 context-care v0.14.18 发行归档的公开服务与来源类型，均以 `import type` 消除运行时依赖。
 
 升级引擎时，同步更新插件固定的 rebec 版本与会话适配器的 peer 版本，再更新 pnpm 锁文件。[rebec](https://www.npmjs.com/package/@leolee9086/rebec) 同一份原生归档也发布到 [GitHub Releases](https://github.com/leolee9086/rebec/releases)。

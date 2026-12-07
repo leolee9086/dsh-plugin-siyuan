@@ -1,5 +1,6 @@
 /** 逐端点声明。目录可扩展；目录发现与授予权限是两个独立动作。 */
 import type { ToolArgs } from "./tool.js";
+import { type BlockUpdatePlan } from "./block-update.js";
 declare const decisions: readonly ["deny", "ask", "ask-full-access", "allow"];
 export type Decision = typeof decisions[number];
 /** 缺省端点每次询问，完全权限下自动允许；显式设置只作用于所属核心和端点。 */
@@ -32,7 +33,7 @@ declare function identify(tool: string, args: ToolArgs, describe?: (method: stri
     spec?: {
         path: string;
     };
-}>): Promise<Endpoint[]>;
+}>, blockPlan?: BlockUpdatePlan): Promise<Endpoint[]>;
 /** 同一个搜索实现服务过滤、分页和测试；不对过滤结果自动授予权限。 */
 declare function filterEndpoints(items: Endpoint[], grants: Grant[], kernelId: string, filter: {
     query?: string;

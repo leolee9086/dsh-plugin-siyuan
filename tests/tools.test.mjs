@@ -2,19 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SiYuanConnection } from "../lib/connection.js";
 import { createTools } from "../lib/host.js";
+import { Rebec } from "../lib/rebec.js";
 import { fixture, notebookId, docId, blockId } from "./fixture.mjs";
 
 async function withTools(run) {
   const server = await fixture();
   const connection = new SiYuanConnection({ apiUrl: server.apiUrl, timeoutMs: 3000 });
-  const tools = createTools(connection);
+  const engine = Rebec.open();
+  const tools = createTools(connection, engine.inspect);
   const call = async (name, args, signal) => {
     const result = await tools.find(tool => tool.name === name).execute(args, { signal });
     assert.equal(typeof result.summary, "string");
     return JSON.parse(result.summary);
   };
   try { await run(call, server, tools); }
-  finally { await connection.dispose(); await server.close(); }
+  finally { await engine.close(); await connection.dispose(); await server.close(); }
 }
 
 test("四个 CRUD 工具完成文档/块创建、查询、更新、删除，内容空白不丢失", () => withTools(async (call, server, tools) => {

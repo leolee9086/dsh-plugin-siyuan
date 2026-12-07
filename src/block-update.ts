@@ -1,4 +1,4 @@
-import { inspectBlockFragment } from "@leolee9086/rebec";
+import type { BlockInspector } from "./rebec.js";
 import { contentType, requiredId, requiredText, type ToolArgs } from "./tool.js";
 
 const targetInfoPath = "/api/block/getBlockTreeInfos";
@@ -7,17 +7,17 @@ const updatePath = "/api/block/updateBlock";
 /** 已在发送更新前结束，不把拒绝误记成一次结果不明的写入。 */
 class BlockUpdateRejected extends Error {}
 
-function plan(args: ToolArgs) {
+async function plan(args: ToolArgs, inspect: BlockInspector, signal?: AbortSignal) {
   const id = requiredId(args, "id");
   const dataType = contentType(args);
   const data = requiredText(args, "data", true);
-  const shape = inspectBlockFragment(data, dataType);
+  const shape = await inspect(data, dataType, signal);
   if (!shape.rootBlocks && (dataType === "dom" || data.trim())) {
     throw new BlockUpdateRejected("无法从输入确认可更新的块；请提供一段 Markdown 或有效的思源 BlockDOM");
   }
   const needsTarget = shape.rootBlocks > 1 || shape.wrappedBlocks > 1;
-  return { id, shape, needsTarget, payload: { id, dataType, data,
-    ...(args.lockType === undefined ? {} : { lockType: args.lockType }) } };
+  const payload = { id, dataType, data, ...(args.lockType === undefined ? {} : { lockType: args.lockType }) };
+  return { needsTarget, execute: (request: SendBlockRequest) => execute({ id, shape, needsTarget, payload }, request) };
 }
 
 function targetType(response: unknown, id: string): string | undefined {
@@ -27,9 +27,11 @@ function targetType(response: unknown, id: string): string | undefined {
       && "type" in info && typeof info.type === "string" && info.type) return info.type;
 }
 
+type SendBlockRequest = (path: string, payload: ToolArgs) => Promise<unknown>;
+type PreparedBlock = { id: string; shape: Awaited<ReturnType<BlockInspector>>; needsTarget: boolean; payload: ToolArgs };
+
 /** Markdown/DOM 原文照转，内核负责 ID、属性和容器子块；这里只检查它会不会取走首块丢掉其余。 */
-async function execute(args: ToolArgs, request: (path: string, payload: ToolArgs) => Promise<unknown>) {
-  const { id, shape, needsTarget, payload } = plan(args);
+async function execute({ id, shape, needsTarget, payload }: PreparedBlock, request: SendBlockRequest) {
   if (needsTarget) {
     let type: string | undefined;
     try { type = targetType(await request(targetInfoPath, { ids: [id] }), id); }
@@ -53,4 +55,5 @@ async function execute(args: ToolArgs, request: (path: string, payload: ToolArgs
   return request(updatePath, payload);
 }
 
-export const BlockUpdate = Object.freeze({ plan, execute, targetInfoPath, updatePath, Rejected: BlockUpdateRejected });
+export type BlockUpdatePlan = Awaited<ReturnType<typeof plan>>;
+export const BlockUpdate = Object.freeze({ plan, targetInfoPath, updatePath, Rejected: BlockUpdateRejected });

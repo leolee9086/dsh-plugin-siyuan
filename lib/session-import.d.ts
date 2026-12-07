@@ -19,7 +19,7 @@ export interface ImportPorts {
     /** 读会话的头与事件；大会话按事件区间分成多段，会话不存在时抛错。 */
     readSession: (sessionId: string, signal?: AbortSignal) => Promise<SessionParts[]>;
     /** rebec：会话头与事件 → .sy 文档 JSON 文本。 */
-    render: (parts: SessionParts, spin: boolean, assets: string | undefined) => string;
+    render: (parts: SessionParts, spin: boolean, assets: string | undefined, signal?: AbortSignal) => Promise<string>;
     /** 工作区资源目录（<workspaceDir>/data/assets）；取不到就不落图片。 */
     assetsDir: (signal?: AbortSignal) => Promise<string | undefined>;
     /** 把 zip 交给 `/api/import/importSY`。 */
