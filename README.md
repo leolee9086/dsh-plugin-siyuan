@@ -2,6 +2,8 @@
 
 思源笔记的 DSH 插件：检索笔记、创建与修改内容，多核心连接配置、逐端点授权和会话活动记录。提供六个业务工具及一个核心目录工具，并可将 697 条 HTTP 契约按用途整理为 663 个工具，与发现的 MCP 工具一起注册到工具箱，按会话选择开启。
 
+查看 [0.8.25 更新日志](./CHANGELOG.md#0825)：会话可直接从原版 DSH 迁入思源，正文与日志附件提交后删除原对话。
+
 DSH 思源对接插件 **0.8.17** 修复凭据保存、访问码登录和暂停连接恢复，支持仅使用访问码读取提醒与技能。配合 context-care 0.14.18，分别选择会话默认操作核心与会话规则来源核心，未选择时均继承全局默认核心。提醒使用规则引擎共同的 `schemaVersion: 2` 声明，可按当前预设名称、模型等条件筛选接收者，并保留跨会话共享次数。`siyuan_kernels` 返回两类选择及其有效值，详情见 [更新日志](./CHANGELOG.md)。
 
 **0.3.3** 常规 HTTP 扩展工具收到标准 `{code,msg,data}` JSON 响应时，成功直接返回 `data`，失败返回 `isError`、HTTP `status`、内核 `code`、`msg` 和 `data`。文件、代理、SSE、直接 JSON 等特殊接口保持各自的原始响应；通用 `siyuan_rpc` 继续提供完整 HTTP 结果。
@@ -26,7 +28,7 @@ API Token 用于常规 HTTP API；访问授权码（AccessAuthCode）通过 `/ap
 
 所有核心的已配置凭据共用输出过滤：CRUD、HTTP、插件 RPC、MCP、WS、管理返回和错误都经过安全投影，覆盖原值、JSON 字符串、URL 编码、base64/hex 及含凭据的整体编码响应。过滤依据是凭据服务登记的实际值，字段名不决定是否遮罩，审批数组、token 计数和凭据状态保持原有类型。MCP `tools/call` 的 `content` 与 `prompts/get` 的消息内容中，图片和音频字节只保留说明；`structuredContent` 等业务对象按普通数据处理。错误不转发原始异常对象、stack、cause 或请求配置。过滤作用于本插件的返回接口；本机文件访问和浏览器权限由宿主管理。
 
-DSH 需要提供 `tools`、`storageDomain` 和 `credentials` 服务；两种询问策略使用 `sandboxPolicy` 读取会话模式，并在普通权限下使用 `approval` 请求批准。管理路由通过 `connection.requestRejection` 统一校验来源和身份，兼容 Web 与桌面端；变更请求使用 JSON。持久化或凭据服务不可用时失败关闭，不降级为允许。旧组合里的非空 `token` 在首次初始化时导入 credentials；应由人工清除旧组合中的明文配置，不要将其内容发送到会话。
+DSH 需要提供 `tools`、`storageDomain` 和 `credentials` 服务；两种询问策略使用 `sandboxPolicy` 读取会话模式，并在普通权限下使用 `approval` 请求批准。管理路由是 `webServer` 的 exact 路由，按宿主默认的 `required` 策略由连接服务的 `webserver/authorize` 统一校验来源和身份，处理器不再重复准入，兼容 Web 与桌面端；变更请求使用 JSON。持久化或凭据服务不可用时失败关闭，不降级为允许。旧组合里的非空 `token` 在首次初始化时导入 credentials；应由人工清除旧组合中的明文配置，不要将其内容发送到会话。
 
 ## 端点授权
 

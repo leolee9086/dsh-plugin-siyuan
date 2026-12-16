@@ -1,4 +1,4 @@
-/** 人工管理界面的同源路由。鉴权服务缺席时拒绝；请求体、凭据和异常对象不进入日志。 */
+/** 人工管理界面的同源路由。来源与身份由宿主在派发前校验；请求体、凭据和异常对象不进入日志。 */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { KernelManager, SessionImportOptions } from "./manager.js";
 import type { Decision } from "./policy.js";
@@ -11,16 +11,14 @@ function json(response: ServerResponse, status: number, value: unknown) {
 import { ManagementInput } from "./management-input.js";
 const { required } = ManagementInput;
 export function createRoute(
-  requestRejection: (request: IncomingMessage) => 401 | 403 | 503 | undefined,
   manager: KernelManager,
   sessionImport: Pick<SessionImportOptions, "readSession" | "render">,
 ) {
   return async (request: IncomingMessage, response: ServerResponse) => {
     try {
-      // 宿主统一校验来源和身份；桌面转发已验证页面来源，送达此处时不携带 Origin。
-      const rejection = requestRejection(request);
-      if (rejection === 503) { json(response, 503, { error: "鉴权服务不可用" }); return; }
-      if (rejection !== undefined) { json(response, rejection, { error: "未通过管理界面身份验证" }); return; }
+      // 宿主按 WebRoute.auth 默认的 required 策略，在 webserver/authorize 里完成 Host/Origin 栅栏
+      // 与凭据校验，通过后才调用本处理函数；来源或凭据失败在宿主层回答 401/403/503，不会到达这里。
+      // 因此这里不重复准入，也不携带凭据判断。
       const url = new URL(request.url ?? ROUTE, "http://localhost");
       if (request.method === "GET") {
         const input = ManagementInput.query(url.searchParams);

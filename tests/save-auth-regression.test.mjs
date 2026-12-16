@@ -124,7 +124,7 @@ test("管理POST保存访问码后真实WS握手带Cookie，状态回读和重�
   let paused = false, ready = false;
   const stop = f.manager.watchKernels(event => { if (event.message) paused = true; if (event.kind === "ready") ready = true; }); t.after(stop);
   await until(() => paused);
-  const server = createServer(createRoute(() => undefined, f.manager, {}));
+  const server = createServer(createRoute(f.manager, {}));
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const url = "http://127.0.0.1:" + server.address().port + "/api/siyuan-control";
