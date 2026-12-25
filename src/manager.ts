@@ -10,6 +10,7 @@ import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { SiYuanConnection } from "./connection.js";
 import { KernelPushHub, type KernelWatch } from "./push.js";
 import { TAG, type SkillBody, type SkillDocument, type SkillLink } from "./skills.js";
+import { readTaggedPersonas } from "./persona-provider.js";
 import { normalizeConfig, KernelError, KernelAccessError, callKernel } from "./api.js";
 import { importSession as runImport, type ImportResult, type ImportPorts } from "./session-import.js";
 import { SessionMove, type MoveSnapshot } from "./session-move.js";
@@ -312,7 +313,7 @@ export class KernelManager {
     return kernel?.id;
   }
   /**
-   * 只读技能访问：SQL 与导出参数都在这里写死，不经过端点授权，也不发布到公共服务。
+   * 技能与人格的只读访问：限定查询与导出参数，不向公共服务开放内核调用。
    * 读之前先等事务与索引队列落盘，保证刚打的标签、刚写的内容查得到。
    */
   private async readKernel<T>(kernelId: string, signal: AbortSignal | undefined,
@@ -335,6 +336,11 @@ export class KernelManager {
       if (!signal?.aborted && revision === this.#state.revision) this.#push.pause(kernelId, error);
       throw this.#secrets.error(error);
     } finally { if (connection) await this.release(connection); }
+  }
+  /** 默认核心的文档标签是唯一来源；与技能共享鉴权、暂停和索引刷新。 */
+  async personaDocuments(kernelId: string, signal: AbortSignal, only?: string) {
+    if (kernelId !== this.skillKernel()) throw new Error("默认核心已切换");
+    return this.readKernel(kernelId, signal, call => readTaggedPersonas(call, kernelId, s => this.#secrets.text(s), only));
   }
   /**
    * 发现：带技能标签的文档，声明是它的第一条子块。

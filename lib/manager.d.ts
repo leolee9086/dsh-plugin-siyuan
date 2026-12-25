@@ -124,10 +124,12 @@ export declare class KernelManager {
     /** 技能只有一个来源核心：当前默认核心。没有可用核心时提供方给空目录。 */
     skillKernel(): string | undefined;
     /**
-     * 只读技能访问：SQL 与导出参数都在这里写死，不经过端点授权，也不发布到公共服务。
+     * 技能与人格的只读访问：限定查询与导出参数，不向公共服务开放内核调用。
      * 读之前先等事务与索引队列落盘，保证刚打的标签、刚写的内容查得到。
      */
     private readKernel;
+    /** 默认核心的文档标签是唯一来源；与技能共享鉴权、暂停和索引刷新。 */
+    personaDocuments(kernelId: string, signal: AbortSignal, only?: string): Promise<import("./persona-provider.js").PersonaEntry[]>;
     /**
      * 发现：带技能标签的文档，声明是它的第一条子块。
      *
@@ -168,8 +170,8 @@ export declare class KernelManager {
             error: string;
         };
         kernels: {
-            credential: Pick<import("@deepseek-ai/dsh-credentials").CredentialInfo, "configured" | "writable">;
-            authCodeCredential: Pick<import("@deepseek-ai/dsh-credentials").CredentialInfo, "configured" | "writable">;
+            credential: Pick<import("@deepseek-ai/dsh-credentials").CredentialInfo, "writable" | "configured">;
+            authCodeCredential: Pick<import("@deepseek-ai/dsh-credentials").CredentialInfo, "writable" | "configured">;
             reminderPause: {
                 reason: "authentication" | "permission" | "rate-limit" | "protocol";
                 message: string;

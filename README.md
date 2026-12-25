@@ -111,34 +111,14 @@ ORDER BY id LIMIT -1
 
 ## 为 Marduk 提供人格描述
 
-可选接入：将 `personas` 放在 **思源插件** 的 `config` 下。Marduk 按需注册，普通文档直接写正文即可。只选可信来源，替换下面的核心、块和预设 ID。
+在默认核心给**文档属性**加一个人格标签。和技能一样，思源负责原文，内核推送负责通知变动。无需登记文档 ID。
 
-```yaml
-personas:
-  pollMs: 60000
-  sources:
-    - kernelId: my-kernel
-      blockId: 20261216000000-abc1234  # 普通文档 ID
-      name: 写作搭档
-      presets: [my-preset]
-    - kernelId: my-kernel
-      blockId: 20261216000000-abc1235  # 单个段落块
-      kind: block
-      format: text
-      writable: true
-    - kernelId: my-kernel
-      blockId: 20261216000000-abc1236  # 结构化档案的 YAML 代码块
-      kind: block
-      format: DSH-SELF-v1
-      selfId: demo
-      presets: [demo-preset]
-      writable: true
-```
+- `agent-persona`：直接写普通正文，可有多段、列表和标题。按 Markdown 导出，不附加文档标题。在思源中编辑。
+- `agent-persona-text`：一个段落，正文直接作为描述。
+- `agent-persona-self`：仅放一个 `DSH-SELF-v1` 档案的 YAML 代码块，预设留空。
+- 如需允许 Marduk 写回，另加 `persona-editable` 标签。仅支持单个段落或唯一档案代码块。仍须在思源连接管理中允许对应更新端点；写入前重新检查标签、目标块和内容版本，写后读回。
 
-- 默认 `kind: document`、`format: markdown`、只读。文档通过 `/api/export/exportMdContent` 导出多段正文，直接在思源编辑。普通 `block` 取块正文并剥离末尾块属性，写回仅支持单行。结构化档案只在使用 `DSH-SELF-v1` 时需要 YAML 围栏，写回重新序列化。
-- 普通文本的 `presets` 直接绑定预设；结构化档案的同名字段限定其授权范围。省略 `presets` 可让纯文本只供会话手动选择。Marduk 的 `injection.enabled` 控制预设自动注入。
-- 需要连接管理已允许对应导出、`getBlockKramdown`、`updateBlock` 等端点。每次写前核验版本，写后读回，仍应避免两端同时写。轮询间隔最低 5000 毫秒；面板“刷新来源”可立即读取。
-- 迁移旧配置：将 Marduk 的 `siyuan` 条目移至 `personas.sources`，原结构化来源增加 `kind: block` 与 `format: DSH-SELF-v1`；需要编辑的再加 `writable: true`。
+标签只负责发现。到「人格预设」选择预设与来源，预览后绑定；或在会话标题栏「会话人格」只固定本会话。移除标签可撤回来源，已经手动固定的快照独立保留。断线时可在恢复连接后点「刷新来源」。
 
 ## 思源技能来源
 

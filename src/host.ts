@@ -236,9 +236,8 @@ export async function apply(ctx: Context, rawConfig: unknown) {
       ctx.effect(() => ctx.tools.register(tool), `${name}: ${tool.name}`);
     }
   } finally { await template.dispose(); }
-  const personas = (rawConfig as { personas?: unknown } | undefined)?.personas;
-  if (personas !== undefined) ctx.inject(["marduk"], scope => {
-    scope.effect(() => scope.marduk.registerPersonaProvider(personaProvider(manager, personas)), `${name}: personas`);
+  ctx.inject(["marduk"], scope => {
+    scope.effect(() => scope.marduk.registerPersonaProvider(personaProvider(manager)), `${name}: personas`);
   });
   ctx.inject(["reminderRules"], scope => {
     scope.effect(() => {
