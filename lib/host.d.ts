@@ -4,6 +4,7 @@ import type { ReminderService } from "dsh-context-care/reminders";
 import { type BlockInspector } from "./rebec.js";
 import { SiYuanConnection } from "./connection.js";
 import { KernelManager } from "./manager.js";
+import { type PersonaRegistry } from "./persona-provider.js";
 export declare const name = "dsh-plugin-siyuan";
 export declare const inject: string[];
 export declare const SERVICE = "siyuan";
@@ -11,6 +12,7 @@ declare module "@deepseek-ai/cordis" {
     interface Context {
         siyuan: Pick<KernelManager, "invoke">;
         reminderRules: ReminderService;
+        marduk: PersonaRegistry;
         toolGateway: Pick<Parameters<KernelManager["attachGateway"]>[0], "registerGroup">;
     }
 }

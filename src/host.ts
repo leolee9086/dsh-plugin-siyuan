@@ -26,6 +26,7 @@ import { createRoute, ROUTE } from "./route.js";
 import { EndpointPolicy } from "./policy.js";
 import { ReminderSources } from "./rules.js";
 import { SiYuanSkills } from "./skills.js";
+import { personaProvider, type PersonaRegistry } from "./persona-provider.js";
 import { toolDef, requiredText as text, requiredId as id, optionalText, contentType, type ToolArgs } from "./tool.js";
 import { docImportTool } from "./doc-import.js";
 import { BlockUpdate, type BlockUpdatePlan } from "./block-update.js";
@@ -85,6 +86,7 @@ declare module "@deepseek-ai/cordis" {
   interface Context {
     siyuan: Pick<KernelManager, "invoke">;
     reminderRules: ReminderService;
+    marduk: PersonaRegistry;
     toolGateway: Pick<Parameters<KernelManager["attachGateway"]>[0], "registerGroup">;
   }
 }
@@ -234,6 +236,10 @@ export async function apply(ctx: Context, rawConfig: unknown) {
       ctx.effect(() => ctx.tools.register(tool), `${name}: ${tool.name}`);
     }
   } finally { await template.dispose(); }
+  const personas = (rawConfig as { personas?: unknown } | undefined)?.personas;
+  if (personas !== undefined) ctx.inject(["marduk"], scope => {
+    scope.effect(() => scope.marduk.registerPersonaProvider(personaProvider(manager, personas)), `${name}: personas`);
+  });
   ctx.inject(["reminderRules"], scope => {
     scope.effect(() => {
       const sources = ReminderSources.attach(scope.reminderRules, reminderOptions,
