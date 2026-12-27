@@ -87,12 +87,19 @@ function bodyOf(item: PersonaEntry | undefined) {
 export function personaProvider(manager: Pick<KernelManager, "invoke" | "skillKernel" | "personaDocuments" | "watchKernels">) {
   let kernel = manager.skillKernel();
   let catalog = new Map<string, PersonaEntry>();
+  // 区分连接中断与成功返回空目录。断线期间让发布器保留上次发布的正文，等 ready 再读取。
+  let offline: string | undefined;
+  function checkConnection() {
+    if (kernel && kernel === offline) throw new Error("思源核心已离线，等待重连");
+  }
   return {
     id: "siyuan", formats: { read: formats, write: formats },
     async list(signal: AbortSignal) {
       kernel = manager.skillKernel();
+      checkConnection();
       const rows = kernel ? await manager.personaDocuments(kernel, signal) : [];
       signal.throwIfAborted();
+      checkConnection();
       if (kernel !== manager.skillKernel()) throw new Error("默认核心已切换");
       catalog = new Map(rows.map(item => [item.id, item]));
       // 标签只授权发现，不允许笔记自行绑定预设。
@@ -132,8 +139,13 @@ export function personaProvider(manager: Pick<KernelManager, "invoke" | "skillKe
     subscribe(notify: () => void) {
       return manager.watchKernels(event => {
         const current = manager.skillKernel();
+        if (event.kernelId !== current) {
+          if (kernel !== current) notify();
+          return;
+        }
+        if (event.kind === "offline") { offline = current; notify(); return; }
+        if (event.kind === "ready") offline = undefined;
         if (kernel !== current) { notify(); return; }
-        if (event.kernelId !== current || event.kind === "offline") return;
         if (event.kind === "ready" || !event.roots || event.roots.some(id => catalog.has(`${current}/${id}`))
           || event.operations.some(op => textOf(op.data).includes("agent-persona"))) notify();
       });

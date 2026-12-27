@@ -53,6 +53,21 @@ test("标签即发现，多段文档只读；目录响应标签、正文、重�
   await stop(); change(doc); assert.equal(notices, 4);
 });
 
+test("断线时显式报告来源失联；重连后再读取，取消标签才返回空目录", async () => {
+  const { provider, state, emit } = fixture();
+  let notices = 0;
+  const stop = provider.subscribe(() => notices++);
+  await provider.list(signal);
+  emit({ kernelId: "local", kind: "offline" });
+  assert.equal(notices, 1);
+  await assert.rejects(provider.list(signal), /离线/);
+  emit({ kernelId: "local", kind: "ready" });
+  assert.equal(notices, 2);
+  assert.equal((await provider.list(signal)).length, 1);
+  state.tag = ""; assert.deepEqual(await provider.list(signal), []);
+  await stop();
+});
+
 test("单块写回校验修订、范围和编辑标签，拒绝越界、静默未写入与多段目标", async () => {
   const { provider, state } = fixture("#agent-persona-text# #persona-editable#");
   await provider.list(signal); const before = await provider.read(key, signal);
