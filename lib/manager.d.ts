@@ -84,6 +84,7 @@ export declare class KernelManager {
     private approve?;
     private prepareBlock?;
     watchKernels: KernelWatch;
+    watchDocuments: import("./push.js").DocumentWatch;
     /** 可选网关出现/消失时仅挂载/释放扩展工具，五个基础工具始终独立可用。 */
     attachGateway(port: PublicationPort): () => void;
     private syncGateway;
@@ -155,6 +156,8 @@ export declare class KernelManager {
     private withImportConnection;
     private importPorts;
     private importMultipart;
+    /** 变动提示跟随会话实际读写的核心，而不是独立选择的规则库。 */
+    documentKernel(sessionId: string): string | undefined;
     /** 会话从独立选择的规则核心接收内容，规则自身再筛选适用会话。 */
     acceptsReminder(kernelId: string, sessionId: string): boolean;
     publicState(): Promise<{

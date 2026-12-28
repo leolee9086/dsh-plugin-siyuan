@@ -16,6 +16,8 @@ export type KernelPush = {
     operations: readonly PushOperation[];
 });
 export type KernelWatch = (listener: (event: KernelPush) => void) => () => Promise<void>;
+/** IDs 为空表示有变动但无法定位，和规则/技能的缓存失效信号分开。 */
+export type DocumentWatch = (listener: (kernelId: string, ids: readonly string[]) => void) => () => Promise<void>;
 /** 把操作负载折成可搜索的文本；字符串原样，对象按 JSON。消费者拿它判断自己关心的标记。 */
 export declare function textOf(value: unknown): string;
 interface Stream {
@@ -44,6 +46,8 @@ export declare class KernelPushHub {
     constructor(port: Port);
     private emit;
     watch: KernelWatch;
+    watchDocuments: DocumentWatch;
+    private subscribe;
     private stop;
     /** 配置提交或人工重新提交凭据后，解除指定核心的暂停。 */
     reset(resumeFor?: string[]): void;

@@ -25,6 +25,7 @@ import { KernelManager, managedTools, DOMAIN_SPEC, type SessionMoveSource } from
 import { createRoute, ROUTE } from "./route.js";
 import { EndpointPolicy } from "./policy.js";
 import { ReminderSources } from "./rules.js";
+import { attachDocumentNotices, type ContextNotices, type NoticeControls } from "./document-notices.js";
 import { SiYuanSkills } from "./skills.js";
 import { personaProvider, type PersonaRegistry } from "./persona-provider.js";
 import { toolDef, requiredText as text, requiredId as id, optionalText, contentType, type ToolArgs } from "./tool.js";
@@ -85,6 +86,8 @@ function sessionMoveSource(ctx: Context): SessionMoveSource {
 declare module "@deepseek-ai/cordis" {
   interface Context {
     siyuan: Pick<KernelManager, "invoke">;
+    contextNotices: ContextNotices;
+    contextCareControls: NoticeControls;
     reminderRules: ReminderService;
     marduk: PersonaRegistry;
     toolGateway: Pick<Parameters<KernelManager["attachGateway"]>[0], "registerGroup">;
@@ -238,6 +241,15 @@ export async function apply(ctx: Context, rawConfig: unknown) {
   } finally { await template.dispose(); }
   ctx.inject(["marduk"], scope => {
     scope.effect(() => scope.marduk.registerPersonaProvider(personaProvider(manager)), `${name}: personas`);
+  });
+  ctx.inject(["contextNotices"], scope => {
+    scope.effect(() => attachDocumentNotices(scope.contextNotices, {
+      list: () => ctx.sessions.list(),
+      get: id => ctx.sessions.get(id as SessionId),
+      controls: () => scope.get("contextCareControls"),
+      kernel: id => manager.documentKernel(id),
+      watch: manager.watchDocuments,
+    }), `${name}: document notices`);
   });
   ctx.inject(["reminderRules"], scope => {
     scope.effect(() => {

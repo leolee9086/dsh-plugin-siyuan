@@ -134,6 +134,7 @@ export class KernelManager {
     },
   });
   watchKernels: KernelWatch = listener => this.#push.watch(listener);
+  watchDocuments = this.#push.watchDocuments;
   #publication?: GatewayPublication;
   #publicationError = "";
   /** 可选网关出现/消失时仅挂载/释放扩展工具，五个基础工具始终独立可用。 */
@@ -510,6 +511,11 @@ export class KernelManager {
     return callKernel({ json: () => connection.http.request(path, { method: "POST", body: form, signal, timeoutMs: 0 }) }, path);
   }
 
+  /** 变动提示跟随会话实际读写的核心，而不是独立选择的规则库。 */
+  documentKernel(sessionId: string) {
+    const id = ControlState.targetId(this.#state, undefined, sessionId);
+    if (!this.#closed && typeof id === "string" && this.#state.kernels.some(k => k.enabled && k.id === id)) return id;
+  }
   /** 会话从独立选择的规则核心接收内容，规则自身再筛选适用会话。 */
   acceptsReminder(kernelId: string, sessionId: string) {
     return !this.#closed && this.#state.kernels.some(kernel => kernel.id === kernelId && kernel.enabled)

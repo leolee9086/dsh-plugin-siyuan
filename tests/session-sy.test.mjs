@@ -48,6 +48,20 @@ test("块检查和多段会话复用一个子进程，停用等待它退出", as
   assert.equal(children[0].closed, true);
 });
 
+test("实际导入子进程能显示截断的工具结果，Spin 还原时不丢字符", async () => {
+  const text = "工具结果😀\ud83d\n[截断]";
+  const events = [{ type: "tool/result", seq: 0, data: { message: { content: [{ type: "text", text }] } } }];
+  const input = { header: parts.header, events };
+  const engine = Rebec.open();
+  try {
+    const clean = JSON.parse(await engine.render(input, false, undefined));
+    assert.equal(clean.Children[0].Type, "NodeCallout");
+    assert.ok(JSON.stringify(clean.Children[0]).includes("工具结果😀\\\\ud83d"));
+    const spin = await engine.render(input, true, undefined);
+    assert.deepEqual(JSON.parse(rebec.syToSession(spin)).events, events);
+  } finally { await engine.close(); }
+});
+
 test("排队取消保留进程，执行中取消回收进程并继续队列", async t => {
   const children = observeChildren(t);
   const engine = Rebec.open();

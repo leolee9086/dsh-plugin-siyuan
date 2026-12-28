@@ -6,6 +6,9 @@ export type KernelPush = { kernelId: string } & (
   { kind: 'ready' } | { kind: 'offline'; message?: string } |
   { kind: 'change'; roots?: string[]; operations: readonly PushOperation[] });
 export type KernelWatch = (listener: (event: KernelPush) => void) => () => Promise<void>;
+/** IDs 为空表示有变动但无法定位，和规则/技能的缓存失效信号分开。 */
+export type DocumentWatch = (listener: (kernelId: string, ids: readonly string[]) => void) => () => Promise<void>;
+interface Subscriber { push?: Parameters<KernelWatch>[0]; documents?: Parameters<DocumentWatch>[0] }
 /** 把操作负载折成可搜索的文本；字符串原样，对象按 JSON。消费者拿它判断自己关心的标记。 */
 export function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -22,6 +25,46 @@ interface Port {
 }
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+function isDocumentId(id: unknown): id is string {
+  return typeof id === 'string' && /^\d{14}-[a-z0-9]{7}$/.test(id);
+}
+function pathId(path: unknown) {
+  // 只取 .sy 叶子，不把父目录、笔记本、块 ID 或可控标题带进提示。
+  return typeof path === 'string' ? /(?:^|\/)(\d{14}-[a-z0-9]{7})\.sy$/.exec(path)?.[1] : undefined;
+}
+function idsOf(value: unknown) { return Array.isArray(value) ? value.filter(isDocumentId) : []; }
+
+/** 只投影内核明确广播的变动。undefined 表示不是变动，尤其不能把重连校准当作编辑。 */
+function documentChange(message: Record<string, unknown>): string[] | undefined {
+  const data = record(message.data);
+  switch (message.cmd) {
+    case 'savedoc': return [data.rootID].filter(isDocumentId);
+    case 'transactions': {
+      const roots = idsOf(record(message.context).rootIDs);
+      if (roots.length) return roots;
+      // 部分辅助事务没给 rootIDs。只认实际操作，不猜测操作中的块 ID 属于哪篇文档。
+      if (Array.isArray(message.data) && message.data.some(tx => {
+        const ops = record(tx).doOperations;
+        return Array.isArray(ops) && ops.length > 0;
+      })) return [];
+      return undefined;
+    }
+    case 'create': case 'createdailynote': return [pathId(data.path)].filter(isDocumentId);
+    case 'heading2doc': case 'li2doc': return [data.srcRootBlockID, pathId(data.path)].filter(isDocumentId);
+    case 'rename': return [data.id, pathId(data.path)].filter(isDocumentId);
+    case 'removeDoc': return idsOf(data.ids);
+    case 'moveDoc': return [pathId(data.newPath) ?? pathId(data.fromPath)].filter(isDocumentId);
+    case 'moveDocs': return Array.isArray(data.moves) ? data.moves.map(item => {
+      const move = record(item);
+      return pathId(move.newPath) ?? pathId(move.fromPath);
+    }).filter(isDocumentId) : [];
+    case 'docsImported': return idsOf(data.rootIDs);
+    case 'syncMergeResult': {
+      const roots = [...idsOf(data.upsertRootIDs), ...idsOf(data.removeRootIDs)];
+      return roots.length ? roots : undefined;
+    }
+  }
 }
 const fullCommands = new Set(['syncMergeResult', 'reloaddoc', 'mount', 'openBox', 'closeBox', 'removeBox',
   'removeDoc', 'moveDoc', 'moveDocs', 'rename', 'docsImported', 'reloadUI',
@@ -43,24 +86,23 @@ function operations(value: unknown): PushOperation[] | undefined {
   }
   return result.length ? result : undefined;
 }
-function change(value: unknown): Omit<Extract<KernelPush, { kind: 'change' }>, 'kernelId'> | undefined {
-  const message = record(value);
+function change(message: Record<string, unknown>): Omit<Extract<KernelPush, { kind: 'change' }>, 'kernelId'> | undefined {
   if (fullCommands.has(String(message.cmd))) return { kind: 'change', operations: [] };
   if (message.cmd !== 'transactions') return undefined;
   const roots = record(message.context).rootIDs;
   // 缺少可靠范围的事务做一次全量校准；普通通知不触发读取。
-  if (!Array.isArray(roots) || !roots.length || roots.some(id => typeof id !== 'string' || !/^\d{14}-[a-z0-9]{7}$/.test(id))) {
+  if (!Array.isArray(roots) || !roots.length || !roots.every(isDocumentId)) {
     return { kind: 'change', operations: [] };
   }
   const collected = operations(message.data);
   // 读不出操作细节时同样退回全量：宁可多校准一次，也不漏掉一次真实变化。
   if (!collected) return { kind: 'change', operations: [] };
-  return { kind: 'change', roots: roots as string[], operations: collected };
+  return { kind: 'change', roots, operations: collected };
 }
 
 /** 每核心一条只读推送连接；消费者只收到失效通知，不接触 socket 或凭据。 */
 export class KernelPushHub {
-  private listeners = new Set<(event: KernelPush) => void>();
+  private listeners = new Set<Subscriber>();
   private runs = new Map<string, { controller: AbortController; done: Promise<void>; ready: boolean }>();
   private retiring = new Set<Promise<void>>();
   // 暂停随核心保留；撤销订阅、端点授权和普通配置保存都不解除。
@@ -68,22 +110,24 @@ export class KernelPushHub {
   private closed = false;
   constructor(private port: Port) {}
   private emit(event: KernelPush) {
-    for (const listener of this.listeners) listener(event);
+    for (const listener of this.listeners) listener.push?.(event);
   }
-  watch: KernelWatch = listener => {
+  watch: KernelWatch = push => this.subscribe({ push });
+  watchDocuments: DocumentWatch = documents => this.subscribe({ documents });
+  private subscribe(listener: Subscriber) {
     if (this.closed) throw new Error('思源推送已卸载');
     this.listeners.add(listener);
-    for (const [kernelId, run] of this.runs) if (run.ready) listener({ kernelId, kind: 'ready' });
+    for (const [kernelId, run] of this.runs) if (run.ready) listener.push?.({ kernelId, kind: 'ready' });
     for (const kernelId of this.port.kernels()) {
       const pause = this.paused.get(kernelId);
-      if (pause) listener({ kernelId, kind: 'offline', message: pause.message });
+      if (pause) listener.push?.({ kernelId, kind: 'offline', message: pause.message });
     }
     this.sync();
     return async () => {
       this.listeners.delete(listener);
       if (!this.listeners.size) { this.stop(); await Promise.allSettled([...this.retiring]); }
     };
-  };
+  }
   private stop() {
     for (const [kernelId, run] of this.runs) {
       run.ready = false; run.controller.abort();
@@ -144,8 +188,12 @@ export class KernelPushHub {
           try {
             stream = await this.port.open(kernelId, controller.signal, value => {
               if (controller.signal.aborted) return;
-              const event = change(value);
+              const message = record(value);
+              const event = change(message);
               if (event) this.emit({ kernelId, ...event });
+              // savedoc 不应触发规则、人格或技能回读；它们仍只接收原有失效信号。
+              const ids = documentChange(message);
+              if (ids) for (const listener of this.listeners) listener.documents?.(kernelId, ids);
             });
             controller.signal.throwIfAborted();
             run.ready = true; this.emit({ kernelId, kind: 'ready' });

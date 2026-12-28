@@ -109,6 +109,21 @@ ORDER BY id LIMIT -1
 
 共同 `match` 条件树可引用插件注册的条件扩展，读取分析器产出的 `facts.<ref>`；`judge` 可引用已注册的异步判定器。笔记只声明版本化引用与参数，代码由插件向引擎注册。
 
+## 思源文档变动提醒
+
+思源通过 context-care 的 `contextNotices` 通知通道，在自然模型请求前提醒当前会话“思源笔记里的文档发生了变化”；是否去读由模型按需决定，不强制。没有该服务时不注册，插件其余功能照常工作。
+
+提醒跟随会话实际读写操作的目标核心，只发给活跃会话，子代理会话跳过。监听走管理器共享的只读 WebSocket，不新增连接，也不轮询。识别的内核广播包括：
+
+- `savedoc` 的 `rootID`；
+- `transactions` 的 `context.rootIDs`；缺少根范围但带实际操作时只发泛化提醒；
+- 文件树的 `create`、`createdailynote`、`heading2doc`、`li2doc`、`rename`、`removeDoc`、`moveDoc`、`moveDocs`；
+- 导入的 `docsImported` 和同步合并的 `syncMergeResult` 中的新增、移除根文档 ID。
+
+无法定位到具体文档时只提示有文档发生了变化。提醒文本只含文档 ID 和固定说明，不带标题、正文、事务操作或其它负载；空事务、状态栏等无关通知不触发。
+
+为避免密集编辑刷屏，插件收到事件只做合并，不另起定时器：同一会话连续变化时，静默 5 秒或距首条最多 30 秒后在下次模型请求前投递一条；投递后该会话冷却 120 秒。一批只列最近编辑的 3 篇文档，其余以“等”表示；同一文档反复变化只保留一条。提醒遵守通知通道的启用状态、控制世代与 `sinceSeq` 边界：关闭后重新打开不会把旧事件当新提醒。
+
 ## 为 Marduk 提供人格描述
 
 在默认核心给**文档属性**加一个人格标签。和技能一样，思源负责原文，内核推送负责通知变动。无需登记文档 ID。
@@ -266,7 +281,7 @@ pnpm run check
 node scripts/gen-contract.mjs /path/to/siyuan/kernel/apicontract/schema.json 3.8.6
 ```
 
-`test:behavior` 执行严格 TypeScript 测试编译、独立行为与 React 组件测试；`test:protocol` 使用隔离 HTTP/WS/MCP 服务，覆盖扩展工具调用、连接恢复、鉴权限流暂停、凭据保存补偿和活动记录。运行版思源与真实 Host 的验收单独记录。详细范围见 [测试说明](./tests/README.md)。`release:pack` 执行检查并生成安装包；开发代码见 [main 分支](https://github.com/leolee9086/dsh-plugin-siyuan/tree/main)。
+`test:behavior` 执行严格 TypeScript 测试编译、独立行为与 React 组件测试；`test:protocol` 使用隔离 HTTP/WS/MCP 服务，覆盖扩展工具调用、连接恢复、鉴权限流暂停、凭据保存补偿、活动记录和文档变动提醒。运行版思源与真实 Host 的验收单独记录。详细范围见 [测试说明](./tests/README.md)。`release:pack` 执行检查并生成安装包；开发代码见 [main 分支](https://github.com/leolee9086/dsh-plugin-siyuan/tree/main)。
 
 ## 许可证与来源
 
