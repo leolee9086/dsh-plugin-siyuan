@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-siyuan",
-  "version": "0.8.30",
+  "version": "0.8.31",
   "description": "思源连接管理与 DSH 工具箱协同：核心目录、六个业务工具、697条 HTTP 契约、MCP 工具发现与逐端点授权",
   "author": "leolee9086",
   "repository": {
@@ -92,19 +92,15 @@
       "patch": "./cordis.patch.yml"
     }
   },
-  "bundledDependencies": [
-    "@leolee9086/rebec",
-    "dsh-session-sy"
-  ],
   "dependencies": {
     "@deepseek-ai/dsh-session-format": "0.3.0-rc.2",
     "@deepseek-ai/dsh-session-log-export": "0.3.0-rc.2",
-    "@leolee9086/rebec": "https://github.com/leolee9086/rebec/releases/download/v0.1.3/leolee9086-rebec-0.1.3.tgz",
+    "@leolee9086/rebec": "0.1.3",
     "@leolee9086/sac-path-router": "^0.2.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@zip.js/zip.js": "2.8.11",
     "ajv": "^8.20.0",
-    "dsh-session-sy": "https://github.com/leolee9086/dsh-session-sy/releases/download/v0.1.3/dsh-session-sy-0.1.3.tgz",
+    "dsh-session-sy": "0.1.3",
     "json-rpc-2.0": "^1.8.1",
     "ws": "^8.22.0",
     "yaml": "2.8.1",

@@ -266,12 +266,14 @@ export async function apply(ctx) {
 如果 Windows 上旧版升级时报 `EPERM` 且路径指向 Rebec 或 `dsh-session-sy`，先在插件管理里停用思源插件，再完整退出并重新打开 DSH 一次，释放旧版宿主持有的原生扩展。随后在插件管理里更新并重新启用。用 Git 标签更新桌面插件时，可用桌面 CLI 安装新标签：
 
 ```powershell
-dsh plugin --profile desktop add 'github:leolee9086/dsh-plugin-siyuan#v0.8.26'
+dsh plugin --profile desktop add 'github:leolee9086/dsh-plugin-siyuan#v0.8.31'
 ```
 
 客户端通过 `./client` 和 `dsh.client` 声明加载。构建将官方思源 SVG 嵌入客户端，与宿主 JS、类型声明、契约一起放入 `lib/`。Host 接线从正式 DSH 包导入开发类型，提醒接口使用配套 context-care v0.14.18 发行归档的公开服务与来源类型，均以 `import type` 消除运行时依赖。
 
 升级引擎时，同步更新插件固定的 rebec 版本与会话适配器的 peer 版本，再更新 pnpm 锁文件。[rebec](https://www.npmjs.com/package/@leolee9086/rebec) 同一份原生归档也发布到 [GitHub Releases](https://github.com/leolee9086/rebec/releases)。
+
+发布顺序：先发布 Rebec 到 npm，再发布声明其同版 peer 的 `dsh-session-sy`，最后更新插件的两个精确版本并执行 `pnpm run release:pack`。npm 身份失效或需要二次验证时，先取得发布授权，不要改用 URL 子依赖、`vendor/` 或 `bundledDependencies`。插件本身仍可用 GitHub Release 链接安装。
 
 本地进度、交接与调查笔记统一放在 `.local/notes/`，临时命令日志放在 `.local/logs/`；预览与验证输出放在 `artifacts/`，安装包及独立消费者放在 `releases/`。这些目录由 Git 忽略。教程等可维护说明放在 `docs/`，发行所需的 `lib/` 继续跟踪。
 

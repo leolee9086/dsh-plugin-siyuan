@@ -12,6 +12,32 @@ const parts = {
   events: [{ type: "user/message", seq: 0, data: { content: [{ type: "text", text: "你好" }] } }],
 };
 
+// 无论插件从 Git、Release 还是 npm 安装，运行时依赖都应由 npm 解析。
+// 随包内置曾使 Desktop 的热更新把同名依赖解析到另一个目录。
+test("发行契约：共享 npm 依赖，不内置 Rebec 和会话适配器", () => {
+  const manifest = require("../package.json");
+  const engine = "@leolee9086/rebec";
+  const adapter = "dsh-session-sy";
+  for (const name of [engine, adapter]) {
+    assert.match(manifest.dependencies[name], /^\d+\.\d+\.\d+$/, `${name} 必须固定到 npm 正式版本`);
+    for (const field of ["bundledDependencies", "bundleDependencies"]) {
+      const bundles = manifest[field];
+      assert.ok(bundles !== true && !(Array.isArray(bundles) && bundles.includes(name)), `${field} 不得内置 ${name}`);
+    }
+  }
+  assert.ok(!manifest.files.some(file => /^(?:\.\/)?vendor(?:\/|$)/.test(file)), "发行包不得携带 vendor 副本");
+  // 适配器的入口位于包根目录；通过入口解析，避免假定 pnpm 的 node_modules 布局。
+  const fromAdapter = createRequire(import.meta.resolve(adapter));
+  const peer = fromAdapter("./package.json");
+  assert.equal(peer.version, manifest.dependencies[adapter]);
+  assert.equal(peer.peerDependencies[engine], manifest.dependencies[engine]);
+  assert.equal(peer.dependencies?.[engine], undefined);
+  // 只读清单，不在宿主加载原生库，否则 Windows 无法在卸载时替换它。
+  const fromEngine = createRequire(import.meta.resolve(engine));
+  assert.equal(fromEngine("./package.json").version, manifest.dependencies[engine]);
+  assert.strictEqual(addon(), rebec);
+});
+
 // 记录真实 fork 与 close，原生模块、消息和进程退出都走正式实现。
 function observeChildren(t) {
   const children = [];
@@ -30,7 +56,6 @@ function observeChildren(t) {
 
 test("块检查和多段会话复用一个子进程，停用等待它退出", async t => {
   const children = observeChildren(t);
-  assert.strictEqual(addon(), rebec);
   const engine = Rebec.open();
   try {
     assert.equal(children.length, 0);
